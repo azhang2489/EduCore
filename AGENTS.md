@@ -1,3 +1,10 @@
+# Estado de EduCore
+- Ya existen: migraciones, modelos, seeders (UtpSeeder), login y roles (admin, secretary, teacher, student), EnrollmentService.
+- Roles: la secretaría solo consulta (Gate view-academic); solo admin gestiona (Gate manage-academic).
+- Reglas de matrícula SOLO en app/Services/EnrollmentService.php. Los controladores no las duplican.
+- Nunca ejecutar migrate:fresh ni borrar datos sin que yo lo pida. No tocar migraciones existentes.
+- Vistas en Blade con CSS plano, sin dependencias nuevas. Textos en español.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 
