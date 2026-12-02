@@ -6,20 +6,19 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('program_courses', function (Blueprint $table) {
             $table->id();
+            $table->foreignId("program_id")->constrained()->cascadeOnDelete();
+            $table->foreignId("course_id")->constrained()->restrictOnDelete();
+            $table->unsignedTinyInteger("semester");
+            $table->boolean("is_required")->default(true);
             $table->timestamps();
+            $table->unique(["program_id", "course_id"]);
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('program_courses');
