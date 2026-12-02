@@ -22,6 +22,10 @@ class User extends Authenticatable
     public function student(): HasOne { return $this->hasOne(Student::class); }
     public function teacher(): HasOne { return $this->hasOne(Teacher::class); }
 
+    public function hasRole(string ...$roles): bool
+    {
+        return in_array($this->role, $roles, true);
+    }
     /**
      * Get the attributes that should be cast.
      *
