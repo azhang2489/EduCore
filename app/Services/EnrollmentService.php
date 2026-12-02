@@ -7,6 +7,7 @@ use App\Models\Enrollment;
 use App\Models\Section;
 use App\Models\Student;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Collection;
 
 class EnrollmentService
 {
@@ -143,7 +144,8 @@ class EnrollmentService
     }
 
     /** Secciones en las que el estudiante está matriculado en el período. */
-    private function currentSections(Student $student, int $termId)
+    /** @return Collection<int, Section> */
+    private function currentSections(Student $student, int $termId): Collection
     {
         return Section::query()
             ->whereIn('id', Enrollment::where('student_id', $student->id)->where('status', 'enrolled')->select('section_id'))
@@ -152,7 +154,7 @@ class EnrollmentService
             ->get();
     }
 
-    private function assertCredits($current, Section $section): void
+    private function assertCredits(Collection $current, Section $section): void
     {
         $total = $current->sum(fn ($s) => $s->course->credits) + $section->course->credits;
         if ($total > self::MAX_CREDITS) {
@@ -160,7 +162,7 @@ class EnrollmentService
         }
     }
 
-    private function assertNoScheduleConflict($current, Section $section): void
+    private function assertNoScheduleConflict(Collection $current, Section $section): void
     {
         foreach ($current as $other) {
             foreach ($other->schedules as $a) {
