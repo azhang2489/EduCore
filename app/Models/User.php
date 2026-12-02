@@ -9,11 +9,14 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['role','name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    public function student(): HasOne { return $this->hasOne(Student::class); }
+    public function teacher(): HasOne { return $this->hasOne(Teacher::class); }
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
