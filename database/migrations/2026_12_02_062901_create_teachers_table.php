@@ -10,10 +10,10 @@ return new class extends Migration
     {
         Schema::create('teachers', function (Blueprint $table) {
             $table->id();
-            $table->foreignId("user_id")->unique()->constrained()->cascadeOnDelete();
-            $table->foreignId("faculty_id")->nullable()->constrained()->nullOnDelete();
-            $table->string("employee_code", 20)->unique();
-            $table->string("title", 50)->nullable();
+            $table->foreignId('user_id')->unique()->constrained()->cascadeOnDelete();
+            $table->foreignId('faculty_id')->nullable()->constrained()->nullOnDelete();
+            $table->string('employee_code', 20)->unique();
+            $table->string('title', 50)->nullable();
             $table->timestamps();
         });
     }

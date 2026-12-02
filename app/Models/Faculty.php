@@ -9,6 +9,13 @@ class Faculty extends Model
 {
     protected $fillable = ['code', 'name'];
 
-    public function programs(): HasMany { return $this->hasMany(Program::class); }
-    public function teachers(): HasMany { return $this->hasMany(Teacher::class); }
+    public function programs(): HasMany
+    {
+        return $this->hasMany(Program::class);
+    }
+
+    public function teachers(): HasMany
+    {
+        return $this->hasMany(Teacher::class);
+    }
 }

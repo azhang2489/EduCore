@@ -10,13 +10,13 @@ return new class extends Migration
     {
         Schema::create('section_schedules', function (Blueprint $table) {
             $table->id();
-            $table->foreignId("section_id")->constrained()->cascadeOnDelete();
-            $table->unsignedTinyInteger("day_of_week");
-            $table->time("starts_at");
-            $table->time("ends_at");
-            $table->string("room", 50)->nullable();
+            $table->foreignId('section_id')->constrained()->cascadeOnDelete();
+            $table->unsignedTinyInteger('day_of_week');
+            $table->time('starts_at');
+            $table->time('ends_at');
+            $table->string('room', 50)->nullable();
             $table->timestamps();
-            $table->index(["section_id", "day_of_week"]);
+            $table->index(['section_id', 'day_of_week']);
         });
     }
 

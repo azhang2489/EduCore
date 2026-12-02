@@ -10,12 +10,12 @@ return new class extends Migration
     {
         Schema::create('terms', function (Blueprint $table) {
             $table->id();
-            $table->string("name", 20)->unique();
-            $table->date("starts_on");
-            $table->date("ends_on");
-            $table->dateTime("enrollment_opens_at");
-            $table->dateTime("enrollment_closes_at");
-            $table->boolean("is_current")->default(false);
+            $table->string('name', 20)->unique();
+            $table->date('starts_on');
+            $table->date('ends_on');
+            $table->dateTime('enrollment_opens_at');
+            $table->dateTime('enrollment_closes_at');
+            $table->boolean('is_current')->default(false);
             $table->timestamps();
         });
     }

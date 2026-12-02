@@ -25,11 +25,11 @@ class LoginController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $key = Str::lower($credentials['email']) . '|' . $request->ip();
+        $key = Str::lower($credentials['email']).'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages([
-                'email' => 'Demasiados intentos. Inténtalo de nuevo en ' . RateLimiter::availableIn($key) . ' segundos.',
+                'email' => 'Demasiados intentos. Inténtalo de nuevo en '.RateLimiter::availableIn($key).' segundos.',
             ]);
         }
 

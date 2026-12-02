@@ -10,12 +10,12 @@ return new class extends Migration
     {
         Schema::create('program_courses', function (Blueprint $table) {
             $table->id();
-            $table->foreignId("program_id")->constrained()->cascadeOnDelete();
-            $table->foreignId("course_id")->constrained()->restrictOnDelete();
-            $table->unsignedTinyInteger("semester");
-            $table->boolean("is_required")->default(true);
+            $table->foreignId('program_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('course_id')->constrained()->restrictOnDelete();
+            $table->unsignedTinyInteger('semester');
+            $table->boolean('is_required')->default(true);
             $table->timestamps();
-            $table->unique(["program_id", "course_id"]);
+            $table->unique(['program_id', 'course_id']);
         });
     }
 

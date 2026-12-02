@@ -10,12 +10,12 @@ return new class extends Migration
     {
         Schema::create('students', function (Blueprint $table) {
             $table->id();
-            $table->foreignId("user_id")->unique()->constrained()->cascadeOnDelete();
-            $table->foreignId("program_id")->constrained()->restrictOnDelete();
-            $table->string("student_code", 20)->unique();
-            $table->string("national_id", 20)->unique();
-            $table->unsignedSmallInteger("admission_year");
-            $table->string("status", 20)->default("active");
+            $table->foreignId('user_id')->unique()->constrained()->cascadeOnDelete();
+            $table->foreignId('program_id')->constrained()->restrictOnDelete();
+            $table->string('student_code', 20)->unique();
+            $table->string('national_id', 20)->unique();
+            $table->unsignedSmallInteger('admission_year');
+            $table->string('status', 20)->default('active');
             $table->timestamps();
         });
     }

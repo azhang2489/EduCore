@@ -14,6 +14,13 @@ class Enrollment extends Model
         return ['final_grade' => 'decimal:2', 'enrolled_at' => 'datetime'];
     }
 
-    public function student(): BelongsTo { return $this->belongsTo(Student::class); }
-    public function section(): BelongsTo { return $this->belongsTo(Section::class); }
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    public function section(): BelongsTo
+    {
+        return $this->belongsTo(Section::class);
+    }
 }

@@ -10,11 +10,11 @@ use App\Models\SectionSchedule;
 use App\Models\Term;
 use App\Services\EnrollmentService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
-use Illuminate\Database\Eloquent\Relations\Relation;
 
 class EnrollmentController extends Controller
 {

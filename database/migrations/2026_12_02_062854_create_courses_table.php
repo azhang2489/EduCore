@@ -10,11 +10,11 @@ return new class extends Migration
     {
         Schema::create('courses', function (Blueprint $table) {
             $table->id();
-            $table->string("code", 20)->unique();
-            $table->string("name");
-            $table->unsignedTinyInteger("credits");
-            $table->unsignedTinyInteger("weekly_hours")->nullable();
-            $table->text("description")->nullable();
+            $table->string('code', 20)->unique();
+            $table->string('name');
+            $table->unsignedTinyInteger('credits');
+            $table->unsignedTinyInteger('weekly_hours')->nullable();
+            $table->text('description')->nullable();
             $table->timestamps();
         });
     }

@@ -20,7 +20,10 @@ class Term extends Model
         ];
     }
 
-    public function sections(): HasMany { return $this->hasMany(Section::class); }
+    public function sections(): HasMany
+    {
+        return $this->hasMany(Section::class);
+    }
 
     public function isEnrollmentOpen(): bool
     {

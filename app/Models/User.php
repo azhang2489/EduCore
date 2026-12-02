@@ -7,25 +7,32 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['role','name', 'email', 'password'])]
+#[Fillable(['role', 'name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    public function student(): HasOne { return $this->hasOne(Student::class); }
-    public function teacher(): HasOne { return $this->hasOne(Teacher::class); }
+    public function student(): HasOne
+    {
+        return $this->hasOne(Student::class);
+    }
+
+    public function teacher(): HasOne
+    {
+        return $this->hasOne(Teacher::class);
+    }
 
     public function hasRole(string ...$roles): bool
     {
         return in_array($this->role, $roles, true);
     }
+
     /**
      * Get the attributes that should be cast.
      *

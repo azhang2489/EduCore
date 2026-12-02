@@ -28,5 +28,8 @@ class Course extends Model
             ->withTimestamps();
     }
 
-    public function sections(): HasMany { return $this->hasMany(Section::class); }
+    public function sections(): HasMany
+    {
+        return $this->hasMany(Section::class);
+    }
 }

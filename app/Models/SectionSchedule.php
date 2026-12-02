@@ -9,5 +9,8 @@ class SectionSchedule extends Model
 {
     protected $fillable = ['section_id', 'day_of_week', 'starts_at', 'ends_at', 'room'];
 
-    public function section(): BelongsTo { return $this->belongsTo(Section::class); }
+    public function section(): BelongsTo
+    {
+        return $this->belongsTo(Section::class);
+    }
 }

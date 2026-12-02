@@ -21,20 +21,22 @@ class EnrollmentServiceTest extends TestCase
     use RefreshDatabase;
 
     private Program $program;
+
     private Term $term;
+
     private int $seq = 0;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $faculty = Faculty::create(['code' => 'F', 'name' => 'Facultad']);
-        $this->program = Program::create([
-            'faculty_id' => $faculty->id, 'code' => 'P', 'name' => 'Carrera',
+        $faculty = Faculty::firstOrCreate(['code' => 'F'], ['name' => 'Facultad']);
+        $this->program = Program::firstOrCreate(['code' => 'P'], [
+            'faculty_id' => $faculty->id, 'name' => 'Carrera',
             'plan_year' => 2025, 'total_credits' => 0, 'is_active' => true,
         ]);
-        $this->term = Term::create([
-            'name' => '2027-I', 'starts_on' => now()->addDays(30), 'ends_on' => now()->addDays(150),
+        $this->term = Term::firstOrCreate(['name' => '2027-I'], [
+            'starts_on' => now()->addDays(30), 'ends_on' => now()->addDays(150),
             'enrollment_opens_at' => now()->subDay(), 'enrollment_closes_at' => now()->addDays(10),
             'is_current' => true,
         ]);
@@ -179,18 +181,19 @@ class EnrollmentServiceTest extends TestCase
 
     private function student(): Student
     {
-        $n = ++$this->seq;
-        $user = User::create(['name' => "Est $n", 'email' => "e$n@test.local", 'password' => 'secret', 'role' => 'student']);
+        $uniq = uniqid();
+        $user = User::create(['name' => "Est $uniq", 'email' => "e_$uniq@test.local", 'password' => 'secret', 'role' => 'student']);
 
         return Student::create([
-            'user_id' => $user->id, 'program_id' => $this->program->id, 'student_code' => "C$n",
-            'national_id' => "N$n", 'admission_year' => 2026, 'status' => 'active',
+            'user_id' => $user->id, 'program_id' => $this->program->id, 'student_code' => "C_$uniq",
+            'national_id' => "N_$uniq", 'admission_year' => 2026, 'status' => 'active',
         ]);
     }
 
     private function course(string $code, int $credits = 3, bool $inPlan = true): Course
     {
-        $course = Course::create(['code' => $code, 'name' => "Curso $code", 'credits' => $credits]);
+        $uniqueCode = $code.'_'.uniqid();
+        $course = Course::create(['code' => $uniqueCode, 'name' => "Curso $code", 'credits' => $credits]);
         if ($inPlan) {
             $this->program->courses()->attach($course->id, ['semester' => 1, 'is_required' => true]);
         }
@@ -202,7 +205,7 @@ class EnrollmentServiceTest extends TestCase
     {
         $section = Section::create([
             'course_id' => $course->id, 'term_id' => $this->term->id,
-            'code' => 'S' . (++$this->seq), 'capacity' => $capacity, 'enrolled_count' => 0,
+            'code' => 'S_'.uniqid(), 'capacity' => $capacity, 'enrolled_count' => 0,
         ]);
         foreach ($slots as [$day, $from, $to]) {
             SectionSchedule::create(['section_id' => $section->id, 'day_of_week' => $day, 'starts_at' => $from, 'ends_at' => $to]);

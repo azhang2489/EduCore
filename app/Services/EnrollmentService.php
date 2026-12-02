@@ -6,8 +6,8 @@ use App\Exceptions\EnrollmentException;
 use App\Models\Enrollment;
 use App\Models\Section;
 use App\Models\Student;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 class EnrollmentService
 {
@@ -158,7 +158,7 @@ class EnrollmentService
     {
         $total = $current->sum(fn ($s) => $s->course->credits) + $section->course->credits;
         if ($total > self::MAX_CREDITS) {
-            throw new EnrollmentException('Superas el máximo de ' . self::MAX_CREDITS . " créditos por período (quedarías con {$total}).");
+            throw new EnrollmentException('Superas el máximo de '.self::MAX_CREDITS." créditos por período (quedarías con {$total}).");
         }
     }
 

@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Hash;
 class UtpSeeder extends Seeder
 {
     private string $hash;
+
     private $now;
 
     private const CIV = <<<'TXT'
@@ -265,6 +266,7 @@ TXT;
             }
             if ($line[0] === '@') {
                 [$year, $sem] = array_map('intval', explode(' ', substr($line, 1)));
+
                 continue;
             }
             [$code, $name, $credits, $pre] = array_pad(explode('|', $line), 4, '');
@@ -424,16 +426,16 @@ TXT;
             $sid = DB::table('sections')->insertGetId([
                 'course_id' => $courseId[$code], 'term_id' => $term,
                 'teacher_id' => $teacherId[sprintf('DOC-%04d', $num)], 'code' => $letter,
-                'capacity' => 40, 'enrolled_count' => 0, 'classroom' => 'Aula ' . (100 + $i % 40),
+                'capacity' => 40, 'enrolled_count' => 0, 'classroom' => 'Aula '.(100 + $i % 40),
                 'created_at' => $now, 'updated_at' => $now,
             ]);
-            $sectionId[$code . '|' . $letter] = $sid;
+            $sectionId[$code.'|'.$letter] = $sid;
             $hour = 7 + 2 * (intdiv($i, 2) % 7);
             foreach (($i % 2 === 0 ? [1, 3] : [2, 4]) as $day) {
                 $schedules[] = [
                     'section_id' => $sid, 'day_of_week' => $day,
                     'starts_at' => sprintf('%02d:00:00', $hour), 'ends_at' => sprintf('%02d:00:00', $hour + 2),
-                    'room' => 'Aula ' . (100 + $i % 40), 'created_at' => $now, 'updated_at' => $now,
+                    'room' => 'Aula '.(100 + $i % 40), 'created_at' => $now, 'updated_at' => $now,
                 ];
             }
             $i++;
@@ -545,6 +547,6 @@ TXT;
         $l = ['González', 'Rodríguez', 'Pérez', 'Martínez', 'Sánchez', 'Gómez', 'Díaz', 'Castillo', 'Rivera', 'Morales', 'Ortega', 'Herrera', 'Mendoza', 'Vargas', 'Castro',
             'Ríos', 'Jiménez', 'Navarro', 'Aguilar', 'Cedeño', 'Batista', 'Quintero', 'Arosemena', 'De León', 'Samaniego', 'Pinzón', 'Villarreal', 'Barría', 'Camargo', 'Espinosa'];
 
-        return $f[$n % 30] . ' ' . $l[intdiv($n, 30) % 30] . ' ' . $l[($n * 7 + 3) % 30];
+        return $f[$n % 30].' '.$l[intdiv($n, 30) % 30].' '.$l[($n * 7 + 3) % 30];
     }
 }
