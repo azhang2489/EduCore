@@ -41,6 +41,7 @@
 .edit-panel .panel-heading { align-items: center; margin-bottom: 15px; }
 .edit-panel .panel-heading h2 { margin: 0; color: #2c3b40; font-family: Manrope, sans-serif; font-size: 15px; font-weight: 800; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.form-grid [data-student-profile-fields]:not([hidden]) { display: contents; }
 .app-form .form-field { min-width: 0; }
 .app-form .form-field input, .app-form .form-field select, .grade-form input { width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid #e4eae6; border-radius: 7px; outline: 0; background: #fff; color: #4f5f59; font-size: 11px; }
 .app-form .form-field input:focus, .app-form .form-field select:focus, .grade-form input:focus { border-color: #87bba3; box-shadow: 0 0 0 3px #70af9021; }
@@ -258,4 +259,24 @@ img, video, canvas, svg { max-width: 100%; }
   .faculty-career-list li { align-items: flex-start; flex-direction: column; gap: 6px; }
   .faculty-career-list li > span { text-align: left; }
   .schedule-grade-link { max-width: 100%; white-space: normal; }
+}
+
+.enrollment-blocks { display: grid; gap: 14px; }
+.enrollment-block-card { padding: 14px; border: 1px solid #edf1ee; border-radius: 10px; }
+.enrollment-block-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #435258; font-size: 11px; }
+.enrollment-block-heading span { padding: 5px 8px; border-radius: 6px; background: #eaf5ef; color: #46856d; font-size: 9px; font-weight: 700; }
+.enrollment-block-subjects { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+.enrollment-block-subjects li { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #53615f; font-size: 10px; }
+.enrollment-block-subjects li > span:first-child { flex: 1; }
+.enrollment-block-subjects select { width: min(100%, 430px); }
+.enrollment-block-reasons { display: grid; gap: 5px; margin: 10px 0 0; padding-left: 18px; color: #a56848; font-size: 9px; line-height: 1.5; }
+.enrollment-block-form > button { margin-top: 4px; }
+.enrollment-block-unavailable-list { padding: 12px 14px; border: 1px solid #f1e8dc; border-radius: 10px; background: #fffdf9; }
+.enrollment-block-unavailable-list > summary { color: #8d755c; cursor: pointer; font-size: 10px; font-weight: 700; }
+.enrollment-block-unavailable-item { padding: 12px 0; border-top: 1px solid #f1e8dc; }
+.enrollment-block-unavailable-item:first-of-type { margin-top: 12px; }
+@media (max-width: 600px) {
+  .enrollment-block-card { padding: 11px; }
+  .enrollment-block-subjects li { align-items: flex-start; flex-direction: column; }
+  .enrollment-block-subjects select { width: 100%; }
 }

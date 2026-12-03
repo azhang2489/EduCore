@@ -38,6 +38,83 @@ function create_student_profile_record(PDO $pdo, ?int $userId, int $careerId, st
     return ['id' => $studentId, 'student_code' => $studentCode];
 }
 
+function create_student_user_account(PDO $pdo, int $careerId, string $name, string $email, string $password): int
+{
+    if (!password_is_strong($password)) {
+        throw new RuntimeException('La contraseña debe tener al menos 10 caracteres e incluir mayúscula, minúscula, número y símbolo.');
+    }
+
+    $roleQuery = $pdo->prepare("SELECT id FROM roles WHERE name = 'student' AND access_profile = 'student'");
+    $roleQuery->execute();
+    $roleId = (int) $roleQuery->fetchColumn();
+    if ($roleId < 1) {
+        throw new RuntimeException('No se encontró el rol base de estudiante.');
+    }
+
+    $insert = $pdo->prepare('INSERT INTO users (role_id,career_id,full_name,email,password_hash) VALUES (:role,:career,:name,:email,:hash)');
+    $insert->execute([
+        'role' => $roleId,
+        'career' => $careerId,
+        'name' => $name,
+        'email' => $email,
+        'hash' => password_hash($password, PASSWORD_DEFAULT),
+    ]);
+
+    return (int) $pdo->lastInsertId();
+}
+
+function posted_student_subject_ids(string $field): array
+{
+    $values = $_POST[$field] ?? [];
+    if (!is_array($values)) {
+        return [];
+    }
+
+    $ids = [];
+    foreach ($values as $value) {
+        if (!is_scalar($value)) {
+            continue;
+        }
+        $id = filter_var($value, FILTER_VALIDATE_INT);
+        if (is_int($id) && $id > 0) {
+            $ids[$id] = $id;
+        }
+    }
+
+    return array_values($ids);
+}
+
+function save_student_curriculum_history(PDO $pdo, int $studentId, int $careerId, int $actorId, array $completedSubjectIds, array $verifiedRequirementIds): void
+{
+    if ($completedSubjectIds) {
+        $marks = implode(',', array_fill(0, count($completedSubjectIds), '?'));
+        $check = $pdo->prepare("SELECT id FROM curriculum_subjects WHERE career_id = ? AND id IN ($marks)");
+        $check->execute(array_merge([$careerId], $completedSubjectIds));
+        if (count($check->fetchAll(PDO::FETCH_COLUMN)) !== count($completedSubjectIds)) {
+            throw new RuntimeException('Las materias completadas deben pertenecer a la carrera del estudiante.');
+        }
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO student_completed_subjects (student_id,subject_id,recorded_by) VALUES (:student,:subject,:actor)');
+        foreach ($completedSubjectIds as $subjectId) {
+            $insert->execute(['student' => $studentId, 'subject' => $subjectId, 'actor' => $actorId]);
+        }
+    }
+
+    if ($verifiedRequirementIds) {
+        $marks = implode(',', array_fill(0, count($verifiedRequirementIds), '?'));
+        $check = $pdo->prepare("SELECT id FROM curriculum_subjects WHERE career_id = ? AND external_requirement IS NOT NULL AND id IN ($marks)");
+        $check->execute(array_merge([$careerId], $verifiedRequirementIds));
+        if (count($check->fetchAll(PDO::FETCH_COLUMN)) !== count($verifiedRequirementIds)) {
+            throw new RuntimeException('Los requisitos externos deben pertenecer a la carrera del estudiante.');
+        }
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO student_requirement_verifications (student_id,subject_id,verified_by) VALUES (:student,:subject,:actor)');
+        foreach ($verifiedRequirementIds as $subjectId) {
+            $insert->execute(['student' => $studentId, 'subject' => $subjectId, 'actor' => $actorId]);
+        }
+    }
+}
+
 function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, string $action): never
 {
     if ($action === 'user_request_create') {
@@ -99,6 +176,10 @@ function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, st
         $password = (string) ($_POST['password'] ?? '');
         $newRole = (string) ($_POST['role'] ?? '');
         $career = (int) ($_POST['career_id'] ?? 0);
+        $studentYearLevel = (int) ($_POST['year_level'] ?? 1);
+        $studentStatus = (string) ($_POST['student_status'] ?? 'active');
+        $completedSubjectIds = posted_student_subject_ids('completed_subject_ids');
+        $verifiedRequirementIds = posted_student_subject_ids('verified_requirement_ids');
         $query = $pdo->prepare('SELECT id, access_profile FROM roles WHERE name = :name');
         $query->execute(['name' => $newRole]);
         $role = $query->fetch();
@@ -108,7 +189,8 @@ function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, st
         if ($name === '' || mb_strlen($name) > 120 || strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)
             || !$role || ($action === 'user_create' && !password_is_strong($password))
             || ($action === 'user_update' && $password !== '' && !password_is_strong($password))
-            || ($needsCareer && $career < 1)) {
+            || ($needsCareer && $career < 1)
+            || ($profile === 'student' && ($studentYearLevel < 1 || $studentYearLevel > 5 || !in_array($studentStatus, ['active', 'inactive', 'graduated'], true)))) {
             throw new RuntimeException('Verifica los datos, rol, carrera y política de contraseña.');
         }
         if ($needsCareer) {
@@ -133,7 +215,8 @@ function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, st
             $insert->execute(['role' => $role['id'], 'career' => $needsCareer ? $career : null, 'name' => $name, 'email' => $email, 'hash' => password_hash($password, PASSWORD_DEFAULT)]);
             $id = (int) $pdo->lastInsertId();
             if ($profile === 'student') {
-                create_student_profile_record($pdo, $id, $career, $name, $email, 1);
+                $student = create_student_profile_record($pdo, $id, $career, $name, $email, $studentYearLevel, $studentStatus);
+                save_student_curriculum_history($pdo, $student['id'], $career, $actorId, $completedSubjectIds, $verifiedRequirementIds);
             }
             if ($requestId) {
                 $pdo->prepare("UPDATE user_requests SET status = 'fulfilled', reviewed_by = :actor, reviewed_at = NOW() WHERE id = :id AND status = 'approved'")->execute(['actor' => $actorId, 'id' => $requestId]);
@@ -163,10 +246,13 @@ function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, st
             $studentId = $query->fetchColumn();
             if ($profile === 'student') {
                 if ($studentId) {
-                    $pdo->prepare("UPDATE students SET career_id = :career, full_name = :name, email = :email, status = 'active' WHERE id = :id")->execute(['career' => $career, 'name' => $name, 'email' => $email, 'id' => $studentId]);
+                    $pdo->prepare('UPDATE students SET career_id = :career, full_name = :name, email = :email, year_level = :year, status = :status WHERE id = :id')
+                        ->execute(['career' => $career, 'name' => $name, 'email' => $email, 'year' => $studentYearLevel, 'status' => $studentStatus, 'id' => $studentId]);
                 } else {
-                    create_student_profile_record($pdo, $id, $career, $name, $email, 1);
+                    $student = create_student_profile_record($pdo, $id, $career, $name, $email, $studentYearLevel, $studentStatus);
+                    $studentId = $student['id'];
                 }
+                save_student_curriculum_history($pdo, (int) $studentId, $career, $actorId, $completedSubjectIds, $verifiedRequirementIds);
             } elseif ($studentId) {
                 $pdo->prepare('UPDATE students SET user_id = NULL WHERE id = :id')->execute(['id' => $studentId]);
             }

@@ -138,6 +138,7 @@ CREATE TABLE courses (
   teacher_id INT UNSIGNED NOT NULL,
   code VARCHAR(24) NOT NULL UNIQUE,
   name VARCHAR(140) NOT NULL,
+  shift ENUM('diurno','nocturno') NOT NULL DEFAULT 'diurno',
   credits TINYINT UNSIGNED NOT NULL DEFAULT 3,
   capacity SMALLINT UNSIGNED NOT NULL DEFAULT 30,
   status ENUM('active','inactive') NOT NULL DEFAULT 'active',

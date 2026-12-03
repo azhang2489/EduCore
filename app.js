@@ -116,9 +116,12 @@ document.querySelectorAll('#student-form').forEach((form) => {
 document.querySelectorAll('select[name="role"]').forEach((roleSelect) => {
   const form = roleSelect.form;
   const updateRoleFields = () => {
-    const requiresCareer = ['career_coordinator', 'teacher', 'student'].includes(roleSelect.value);
+    const profile = roleSelect.selectedOptions[0]?.dataset.accessProfile || roleSelect.value;
+    const requiresCareer = ['career_coordinator', 'teacher', 'student'].includes(profile);
     const career = form.querySelector('select[name="career_id"]');
     if (career) career.required = requiresCareer;
+    const studentFields = form.querySelector('[data-student-profile-fields]');
+    if (studentFields) studentFields.hidden = profile !== 'student';
   };
   roleSelect.addEventListener('change', updateRoleFields);
   updateRoleFields();

@@ -20,7 +20,7 @@ Para recrear o actualizar la base de datos, respalda primero los datos que quier
 
 El catálogo contiene 61 materias de Ingeniería de Sistemas, 55 de Ingeniería de Software, 63 de Ingeniería Civil y 49 de Saneamiento y Ambiente, ordenadas por año y período. Los cursos ofertados siguen siendo secciones con docente y cupo: se vinculan a materias del plan desde **Cursos**. Una materia vinculada exige prerrequisitos completados y correquisitos matriculados simultáneamente; los requisitos externos requieren verificación administrativa.
 
-Las matrículas están en la sección **Matrículas**, separadas de las fichas de estudiantes. El período inicia cerrado y solo el Administrador de Sistema puede abrirlo o cerrarlo; el servidor impide guardar matrículas mientras esté cerrado. Al matricularse, cada estudiante puede seleccionar hasta cinco cursos y se validan cupos, año cursado y requisitos curriculares.
+Las matrículas están en la sección **Matrículas**, separadas de las fichas de estudiantes. El período inicia cerrado y solo el Administrador de Sistema puede abrirlo o cerrarlo; el servidor impide guardar matrículas mientras esté cerrado. Cada estudiante puede matricular hasta seis cursos, de forma individual o por bloque semestral. Los bloques se ofrecen solo si todas las materias pendientes tienen una oferta con cupo en el turno elegido y se cumplen los requisitos; en Ingeniería de Software, Ingeniería de Sistemas e Ingeniería Civil se consideran las primeras seis materias del semestre. Cada oferta indica su jornada **Diurna** o **Nocturna**, que se configura desde **Cursos**.
 
 El código de cada estudiante se genera automáticamente a partir de su identificador, con el formato `EST-00000001`; no se solicita ni se modifica manualmente.
 
