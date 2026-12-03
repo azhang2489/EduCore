@@ -859,7 +859,7 @@ JOIN curriculum_subjects target ON target.career_id = career.id AND target.subje
 JOIN curriculum_subjects prerequisite ON prerequisite.career_id = career.id AND prerequisite.code = requirement.prerequisite_code;
 
 -- Contraseña común de demo para todas las cuentas: EduCore2026!
--- Este valor es un hash bcrypt generado con password_hash(), nunca texto plano.
+-- Tras importar, ejecuta database/rehash_demo_passwords.php para generar un hash bcrypt único por cuenta.
 INSERT INTO users (role_id, career_id, full_name, email, password_hash) VALUES
 ((SELECT id FROM roles WHERE name='system_admin'), NULL, 'María Cedeño', 'maria.cedeno@educore.edu', '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.'),
 ((SELECT id FROM roles WHERE name='admin'), NULL, 'Víctor Gómez', 'victor.gomez@educore.edu', '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.'),

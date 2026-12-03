@@ -14,7 +14,7 @@ $roleLabels = ['system_admin' => 'Administrador de Sistema', 'admin' => 'Secreta
 $pagesByRole = [
     'system_admin' => ['dashboard','faculties','courses','students','enrollments','schedule','grades','users'],
     'admin' => ['dashboard','faculties','courses','students','enrollments','schedule','grades','users'],
-    'career_coordinator' => ['dashboard','courses','students','enrollments','schedule','grades','users'],
+    'career_coordinator' => ['dashboard','courses','students','enrollments','schedule','grades'],
     'teacher' => ['dashboard','courses','schedule','grades'],
     'student' => ['dashboard','courses','enrollments','schedule','grades'],
 ];
@@ -40,14 +40,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $pdo instanceof PDO) {
             $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
             $pdo->exec('DELETE FROM login_attempts WHERE attempted_at < NOW() - INTERVAL 1 DAY');
             if (strlen($email) > 190 || strlen($password) > 4096) { flash('error','Correo o contraseña incorrectos.'); header('Location: index.php'); exit; }
+            $maxLoginAttempts = 5;
             $attempt = $pdo->prepare('SELECT COUNT(*) FROM login_attempts WHERE (email=:email OR ip_address=:ip) AND attempted_at >= NOW() - INTERVAL 15 MINUTE');
             $attempt->execute(['email'=>$email,'ip'=>$ip]);
-            if ((int)$attempt->fetchColumn() >= 5) { flash('error','Demasiados intentos. Espera 15 minutos.'); header('Location: index.php'); exit; }
+            $attemptCount = (int)$attempt->fetchColumn();
+            if ($attemptCount >= $maxLoginAttempts) { flash('error','No te quedan intentos. Espera 15 minutos antes de volver a intentar.'); header('Location: index.php'); exit; }
             $query = $pdo->prepare('SELECT id,password_hash,status FROM users WHERE email=:email LIMIT 1');
             $query->execute(['email'=>$email]); $account = $query->fetch();
             if (!$account || $account['status'] !== 'active' || !password_verify($password, $account['password_hash'])) {
                 $pdo->prepare('INSERT INTO login_attempts (email,ip_address) VALUES (:email,:ip)')->execute(['email'=>$email ?: 'unknown','ip'=>$ip]);
-                flash('error','Correo o contraseña incorrectos.'); header('Location: index.php'); exit;
+                $attempt->execute(['email'=>$email,'ip'=>$ip]);
+                $remainingAttempts = max(0, $maxLoginAttempts - (int)$attempt->fetchColumn());
+                $attemptLabel = $remainingAttempts === 1 ? 'intento' : 'intentos';
+                $message = $remainingAttempts > 0
+                    ? "Correo o contraseña incorrectos. Te quedan {$remainingAttempts} {$attemptLabel}."
+                    : 'Correo o contraseña incorrectos. No te quedan intentos; espera 15 minutos.';
+                flash('error',$message); header('Location: index.php'); exit;
             }
             $pdo->prepare('DELETE FROM login_attempts WHERE email=:email')->execute(['email'=>$email]);
             session_regenerate_id(true); $_SESSION['user_id']=(int)$account['id']; unset($_SESSION['csrf_token']); csrf_token();
@@ -280,6 +288,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $pdo instanceof PDO) {
             $find=$pdo->prepare('SELECT g.id,c.teacher_id FROM grades g JOIN enrollments e ON e.id=g.enrollment_id JOIN courses c ON c.id=e.course_id WHERE g.id=:id');$find->execute(['id'=>$id]);$row=$find->fetch();if(!$row||($actorRole==='teacher'&&(int)$row['teacher_id']!==$actorId))throw new RuntimeException('Solo puedes modificar notas de tus cursos.');$pdo->prepare('UPDATE grades SET score=:score,updated_by=:actor WHERE id=:id')->execute(['score'=>$score,'actor'=>$actorId,'id'=>$id]);audit_log($pdo,$actorId,'update_grade','grade',$id);flash('success','Calificación actualizada.');$returnCourse=(int)($_POST['return_course']??0);header('Location: index.php?page=grades'.($returnCourse>0?'&course='.$returnCourse:''));exit;
         }
         if (str_starts_with($action, 'user_') || str_starts_with($action, 'role_')) {
+            if (!in_array('users', $allowed, true)) {
+                throw new RuntimeException('No tienes acceso a Usuarios y roles.');
+            }
             handle_user_management_action($pdo, $actorId, $careerId, $action);
         }
         throw new RuntimeException('Acción no reconocida.');
@@ -291,7 +302,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $pdo instanceof PDO) {
 
 $flashMessage=$_SESSION['flash']??null;unset($_SESSION['flash']);
 if(!$user): ?>
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Iniciar sesión · EduCore</title><link rel="stylesheet" href="style.css?v=actions-20261122"><link rel="stylesheet" href="app.css?v=enrollment-blocks-20261203"></head><body class="auth-page"><main class="auth-card"><a class="brand auth-brand" href="index.php"><span class="brand-mark">E</span><span class="brand-copy"><strong>EduCore</strong><small>GESTIÓN ACADÉMICA</small></span></a><p class="eyebrow">PLATAFORMA UNIVERSITARIA</p><h1>Tu campus,<br><span>en armonía.</span></h1><p class="page-subtitle">Ingresa con tu cuenta institucional.</p><?php if($databaseError):?><div class="alert alert-error">MySQL no está disponible. Inicia el servicio e importa database/schema.sql.</div><?php endif;?><?php if($flashMessage):?><div class="alert alert-<?=e($flashMessage['type'])?>" role="status"><?=e($flashMessage['message'])?></div><?php endif;?><form method="post" class="auth-form"><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="login"><label class="form-field"><span>Correo institucional</span><input type="email" name="email" required autocomplete="username"></label><label class="form-field"><span>Contraseña</span><input type="password" name="password" required autocomplete="current-password"></label><button class="button-primary auth-submit" type="submit">Iniciar sesión <span>→</span></button></form><p class="auth-foot">Las cuentas son registradas por el Administrador de Sistema.</p></main></body></html><?php exit; endif;
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Iniciar sesión · EduCore</title><link rel="stylesheet" href="style.css?v=actions-20261122"><link rel="stylesheet" href="app.css?v=enrollment-blocks-20261203"></head><body class="auth-page"><main class="auth-card"><a class="brand auth-brand" href="index.php"><span class="brand-mark">E</span><span class="brand-copy"><strong>EduCore</strong><small>GESTIÓN ACADÉMICA</small></span></a><p class="eyebrow">PLATAFORMA UNIVERSITARIA</p><h1>Tu campus,<br><span>en armonía.</span></h1><p class="page-subtitle">Ingresa con tu cuenta institucional.</p><?php if($databaseError):?><div class="alert alert-error">MySQL no está disponible. Inicia el servicio e importa database/schema.sql.</div><?php endif;?><?php if($flashMessage):?><div class="alert alert-<?=e($flashMessage['type'])?>" role="status"><?=e($flashMessage['message'])?></div><?php endif;?><form method="post" class="auth-form"><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="login"><label class="form-field"><span>Correo institucional</span><input type="email" name="email" required autocomplete="username"></label><label class="form-field"><span>Contraseña</span><input type="password" name="password" required autocomplete="current-password"></label><button class="button-primary auth-submit" type="submit">Iniciar sesión <span>→</span></button></form></main></body></html><?php exit; endif;
 
 try {
     $careerRows=$pdo->query("SELECT c.id,CONCAT(COALESCE(CONCAT(f.name,' · '),''),c.name) name,c.code,f.name faculty_name FROM careers c LEFT JOIN faculties f ON f.id=c.faculty_id WHERE c.status='active' ORDER BY f.name,c.name")->fetchAll();
@@ -543,7 +554,11 @@ $flashMessage=$_SESSION['flash']??$flashMessage??null;unset($_SESSION['flash']);
         <?php endif;?>
         <label class="form-field"><span>Nombre</span><input name="full_name" maxlength="120" required value="<?=e($editStudent['full_name']??'')?>"></label>
         <label class="form-field"><span>Correo</span><input type="email" name="email" maxlength="190" required value="<?=e($editStudent['email']??'')?>"></label>
-        <label class="form-field"><span><?=$hasStudentAccount?'Nueva contraseña (opcional)':'Contraseña temporal'?></span><input type="password" name="password" minlength="10" <?=$hasStudentAccount?'':'required'?> autocomplete="new-password"><small class="form-hint">Mínimo 10 caracteres, con mayúscula, minúscula, número y símbolo.</small></label>
+        <label class="form-field">
+            <span><?=$hasStudentAccount?'Nueva contraseña (opcional)':'Contraseña temporal'?></span>
+            <input type="password" name="password" minlength="10" <?=$hasStudentAccount?'':'required'?> autocomplete="new-password" data-password-policy-input data-password-policy-optional="<?=$hasStudentAccount?'true':'false'?>">
+            <?php $passwordPolicyOptional=$hasStudentAccount; require __DIR__ . '/includes/password_policy_view.php'; ?>
+        </label>
         <label class="form-field"><span>Código de estudiante (automático)</span><input value="<?=e($editStudent['student_code']??'Se generará al guardar')?>" disabled></label>
         <?php require __DIR__ . '/includes/student_profile_fields.php'; ?>
         <div class="form-actions"><button class="button-primary" type="submit">Guardar estudiante</button></div>

@@ -59,16 +59,7 @@ asort($directoryCareerOptions, SORT_NATURAL | SORT_FLAG_CASE);
         <label class="form-field">
             <span><?=$isEditingUser?'Nueva contraseña (opcional)':'Contraseña temporal'?></span>
             <input type="password" name="password" minlength="10" <?=$isEditingUser?'':'required'?> autocomplete="new-password" data-password-policy-input data-password-policy-optional="<?=$isEditingUser?'true':'false'?>">
-            <div class="password-policy" data-password-policy <?=$isEditingUser?'hidden':''?>>
-                <small class="password-policy-title">Requisitos de contraseña:</small>
-                <ul class="password-requirements" aria-live="polite" aria-relevant="text">
-                    <li data-password-rule="length" data-valid="false"><span>Al menos 10 caracteres</span><span data-password-rule-status>Falta</span></li>
-                    <li data-password-rule="lowercase" data-valid="false"><span>Una letra minúscula</span><span data-password-rule-status>Falta</span></li>
-                    <li data-password-rule="uppercase" data-valid="false"><span>Una letra mayúscula</span><span data-password-rule-status>Falta</span></li>
-                    <li data-password-rule="number" data-valid="false"><span>Un número</span><span data-password-rule-status>Falta</span></li>
-                    <li data-password-rule="symbol" data-valid="false"><span>Un símbolo</span><span data-password-rule-status>Falta</span></li>
-                </ul>
-            </div>
+            <?php $passwordPolicyOptional=$isEditingUser; require __DIR__ . '/password_policy_view.php'; ?>
         </label>
         <label class="form-field"><span>Código de estudiante (automático)</span><input value="<?=e($formStudentCode?:'Se genera al registrar un estudiante')?>" disabled></label>
         <?php require __DIR__ . '/student_profile_fields.php'; ?>

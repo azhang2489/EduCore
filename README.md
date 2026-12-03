@@ -12,11 +12,11 @@ Prototipo PHP/MySQL de gestión académica con inicio y cierre de sesión, autor
 
 1. Inicia Apache y MySQL.
 2. Importa `database/schema.sql` desde phpMyAdmin o desde la terminal MySQL. **El script recrea las tablas EduCore y borra los datos previos de esas tablas.**
-3. El esquema incluye las materias y requisitos de los cuatro planes de estudio, organizados por carrera y año.
-4. Si el usuario/contraseña MySQL no son `root`/vacío, configura las variables `EDUCORE_DB_HOST`, `EDUCORE_DB_NAME`, `EDUCORE_DB_USER` y `EDUCORE_DB_PASSWORD`, o modifica los valores predeterminados en `config/database.php`.
+3. Si el usuario/contraseña MySQL no son `root`/vacío, configura las variables `EDUCORE_DB_HOST`, `EDUCORE_DB_NAME`, `EDUCORE_DB_USER` y `EDUCORE_DB_PASSWORD`, o modifica los valores predeterminados en `config/database.php`.
+4. Desde la carpeta del proyecto, ejecuta `php database/rehash_demo_passwords.php` para asignar un hash bcrypt único a cada cuenta de demostración. La contraseña de acceso compartida no cambia.
 5. Abre `http://localhost/EduCore/`.
 
-Para recrear o actualizar la base de datos, respalda primero los datos que quieras conservar y vuelve a importar `database/schema.sql`. No hace falta importar archivos SQL adicionales: el esquema contiene tablas, facultades, carreras válidas, materias por año y requisitos curriculares.
+Para recrear o actualizar la base de datos, respalda primero los datos que quieras conservar, vuelve a importar `database/schema.sql` y ejecuta nuevamente el script de hashes. No hace falta importar archivos SQL adicionales: el esquema contiene tablas, facultades, carreras válidas, materias por año y requisitos curriculares.
 
 El catálogo contiene 61 materias de Ingeniería de Sistemas, 55 de Ingeniería de Software, 63 de Ingeniería Civil y 49 de Saneamiento y Ambiente, ordenadas por año y período. Los cursos ofertados siguen siendo secciones con docente y cupo: se vinculan a materias del plan desde **Cursos**. Una materia vinculada exige prerrequisitos completados y correquisitos matriculados simultáneamente; los requisitos externos requieren verificación administrativa.
 
@@ -45,7 +45,7 @@ El catálogo incluye **Facultad de Sistemas y Computación** (Ingeniería de Sof
 
 - **Administrador de Sistema:** acceso total; puede crear, modificar, desactivar y eliminar usuarios; consultar roles, aprobar solicitudes, abrir o cerrar el período de matrícula y gestionar todas las calificaciones.
 - **Secretaria:** lectura de los módulos permitidos, incluida la vista de facultades; no puede realizar acciones de escritura.
-- **Coordinador de Carrera:** CRUD de estudiantes y cursos limitados a su carrera; puede consultar las matrículas de su carrera y solicitar altas de estudiantes y docentes.
+- **Coordinador de Carrera:** CRUD de estudiantes y cursos limitados a su carrera y consulta las matrículas de su carrera; no tiene acceso a **Usuarios y roles**.
 - **Docente:** consulta únicamente los cursos que imparte y gestiona las evaluaciones y notas solo de sus cursos; no puede crear estudiantes ni editar cursos.
 - **Estudiante:** consulta sus cursos y calificaciones; puede gestionar sus matrículas desde **Matrículas** únicamente mientras el Administrador de Sistema mantenga abierto el período.
 
@@ -55,4 +55,4 @@ Los roles se consultan desde el directorio, pero no se pueden crear ni modificar
 
 ## Notas de seguridad implementadas
 
-PDO con consultas preparadas, `password_hash()`/`password_verify()`, regeneración y expiración por inactividad de sesión, bloqueo temporal tras cinco intentos de acceso por correo o IP, tokens CSRF en las operaciones POST, escape HTML, validación de propiedad/alcance por carrera, auditoría de cambios y cabeceras CSP/X-Frame-Options/X-Content-Type-Options/no-store. HSTS solo se envía bajo HTTPS. Para uso fuera de una máquina local, activa HTTPS y establece credenciales de base de datos seguras mediante variables de entorno. Las cuentas incluidas para demostración usan una contraseña común y deben cambiarse antes de publicar la aplicación.
+PDO con consultas preparadas, `password_hash()`/`password_verify()`, regeneración y expiración por inactividad de sesión, aviso de intentos restantes y bloqueo temporal tras cinco intentos de acceso por correo o IP, tokens CSRF en las operaciones POST, escape HTML, validación de propiedad/alcance por carrera, auditoría de cambios y cabeceras CSP/X-Frame-Options/X-Content-Type-Options/no-store. HSTS solo se envía bajo HTTPS. Para uso fuera de una máquina local, activa HTTPS y establece credenciales de base de datos seguras mediante variables de entorno. Las cuentas incluidas para demostración usan una contraseña común y deben cambiarse antes de publicar la aplicación.
