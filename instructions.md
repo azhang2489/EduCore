@@ -29,6 +29,6 @@ availability and syntax against the official documentation.
 
 - Usa consultas PDO preparadas, autorización en el servidor, escape HTML contextual y protección CSRF para mutaciones.
 - Las cuentas solo las registra el Administrador de Sistema. Los coordinadores solicitan altas; el administrador aprueba y crea la cuenta.
-- Los roles personalizados deben asignarse a un perfil de acceso existente. Protege los roles base y evita que se desactive o elimine al último administrador activo.
-- Tras agregar tablas o columnas, actualiza `database/schema.sql` y una migración aditiva para instalaciones existentes; no requieras reimportar un esquema que elimina datos.
+- No permitas crear ni modificar roles desde la aplicación. Los roles existentes son de solo consulta, salvo que un rol personalizado sin usuarios asignados puede eliminarse; protege los roles base y evita que se desactive o elimine al último administrador activo.
+- Centraliza los cambios de base de datos en `database/schema.sql`. La instalación se actualiza reimportando el esquema completo, que recrea las tablas y borra sus datos; no agregues migraciones o archivos SQL separados salvo que se soliciten expresamente.
 

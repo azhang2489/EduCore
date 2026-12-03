@@ -10,6 +10,20 @@ document.querySelectorAll('[data-table-filter]').forEach((input) => {
   });
 });
 
+document.querySelectorAll('[data-grade-course-filter]').forEach((select) => {
+  const panels = document.querySelectorAll('[data-grade-course-panel]');
+  const updateCoursePanel = () => {
+    panels.forEach((panel) => {
+      panel.hidden = panel.dataset.gradeCoursePanel !== select.value;
+    });
+    const url = new URL(window.location.href);
+    if (select.value) url.searchParams.set('course', select.value);
+    window.history.replaceState({}, '', url);
+  };
+  select.addEventListener('change', updateCoursePanel);
+  updateCoursePanel();
+});
+
 document.querySelectorAll('form[data-confirm]').forEach((form) => {
   form.addEventListener('submit', (event) => {
     if (!window.confirm(form.dataset.confirm)) event.preventDefault();
@@ -34,17 +48,69 @@ careerSelects.forEach((careerSelect) => {
       });
       if (!visibleSelectedTeacher) teacherSelect.value = '';
     }
+    const curriculumSelect = form.querySelector('select[name="curriculum_subject_id"]');
+    if (curriculumSelect) {
+      Array.from(curriculumSelect.options).forEach((option, index) => {
+        if (index === 0) return;
+        const allowed = option.dataset.careerId === careerId;
+        option.hidden = !allowed;
+        option.disabled = !allowed;
+        if (option.selected && !allowed) curriculumSelect.value = '0';
+      });
+    }
     form.querySelectorAll('[data-course-career]').forEach((label) => {
       const allowed = label.dataset.courseCareer === careerId;
       label.hidden = !allowed;
       if (!allowed) {
         const checkbox = label.querySelector('input[type="checkbox"]');
-        if (checkbox) checkbox.checked = false;
+        if (checkbox && !checkbox.disabled) checkbox.checked = false;
       }
     });
+    form.dispatchEvent(new Event('careerchange', { bubbles: true }));
   };
   careerSelect.addEventListener('change', updateCareerChoices);
   updateCareerChoices();
+});
+
+document.querySelectorAll('#student-form').forEach((form) => {
+  const updateCourseAvailability = () => {
+    const yearLevel = Number(form.querySelector('[data-year-level]')?.value || 1);
+    const completedSubjects = new Set(
+      Array.from(form.querySelectorAll('[data-completed-subject-id]:checked'))
+        .map((input) => input.dataset.completedSubjectId),
+    );
+    const verifiedSubjects = new Set(
+      Array.from(form.querySelectorAll('[data-verified-subject-id]:checked'))
+        .map((input) => input.dataset.verifiedSubjectId),
+    );
+
+    form.querySelectorAll('label[data-prerequisite-ids]').forEach((label) => {
+      const checkbox = label.querySelector('input[name="course_ids[]"]');
+      if (!checkbox) return;
+      const prerequisiteIds = label.dataset.prerequisiteIds.split(',').filter(Boolean);
+      const prerequisitesMet = prerequisiteIds
+        .every((subjectId) => completedSubjects.has(subjectId));
+      const externalRequirementMet = !label.dataset.externalSubject
+        || verifiedSubjects.has(label.dataset.externalSubject);
+      const yearRequirementMet = yearLevel >= Number(label.dataset.minimumYear || 0);
+      const alreadyCompleted = label.dataset.courseCompleted === '1';
+      checkbox.disabled = (alreadyCompleted || !(prerequisitesMet && externalRequirementMet && yearRequirementMet))
+        && !checkbox.checked;
+      const prerequisiteNotice = label.querySelector('[data-prerequisite-notice]');
+      if (prerequisiteNotice) prerequisiteNotice.hidden = prerequisitesMet;
+      const externalNotice = label.querySelector('[data-external-notice]');
+      if (externalNotice) externalNotice.hidden = externalRequirementMet;
+      const yearNotice = label.querySelector('[data-year-notice]');
+      if (yearNotice) yearNotice.hidden = yearRequirementMet;
+    });
+  };
+
+  form.querySelector('[data-year-level]')?.addEventListener('change', updateCourseAvailability);
+  form.querySelectorAll('[data-completed-subject-id], [data-verified-subject-id]').forEach((input) => {
+    input.addEventListener('change', updateCourseAvailability);
+  });
+  form.addEventListener('careerchange', updateCourseAvailability);
+  updateCourseAvailability();
 });
 
 document.querySelectorAll('select[name="role"]').forEach((roleSelect) => {
@@ -53,8 +119,6 @@ document.querySelectorAll('select[name="role"]').forEach((roleSelect) => {
     const requiresCareer = ['career_coordinator', 'teacher', 'student'].includes(roleSelect.value);
     const career = form.querySelector('select[name="career_id"]');
     if (career) career.required = requiresCareer;
-    const studentCode = form.querySelector('input[name="student_code"]');
-    if (studentCode) studentCode.required = roleSelect.value === 'student';
   };
   roleSelect.addEventListener('change', updateRoleFields);
   updateRoleFields();

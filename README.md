@@ -12,10 +12,17 @@ Prototipo PHP/MySQL de gestión académica con inicio y cierre de sesión, autor
 
 1. Inicia Apache y MySQL.
 2. Importa `database/schema.sql` desde phpMyAdmin o desde la terminal MySQL. **El script recrea las tablas EduCore y borra los datos previos de esas tablas.**
-3. Si el usuario/contraseña MySQL no son `root`/vacío, configura las variables `EDUCORE_DB_HOST`, `EDUCORE_DB_NAME`, `EDUCORE_DB_USER` y `EDUCORE_DB_PASSWORD`, o modifica los valores predeterminados en `config/database.php`.
-4. Abre `http://localhost/EduCore/`.
+3. El esquema incluye las materias y requisitos de los cuatro planes de estudio, organizados por carrera y año.
+4. Si el usuario/contraseña MySQL no son `root`/vacío, configura las variables `EDUCORE_DB_HOST`, `EDUCORE_DB_NAME`, `EDUCORE_DB_USER` y `EDUCORE_DB_PASSWORD`, o modifica los valores predeterminados en `config/database.php`.
+5. Abre `http://localhost/EduCore/`.
 
-Para actualizar una instalación existente sin volver a importar el esquema destructivo, ejecuta una sola vez `database/security_migration.sql`.
+Para recrear o actualizar la base de datos, respalda primero los datos que quieras conservar y vuelve a importar `database/schema.sql`. No hace falta importar archivos SQL adicionales: el esquema contiene tablas, facultades, carreras válidas, materias por año y requisitos curriculares.
+
+El catálogo contiene 61 materias de Ingeniería de Sistemas, 55 de Ingeniería de Software, 63 de Ingeniería Civil y 49 de Saneamiento y Ambiente, ordenadas por año y período. Los cursos ofertados siguen siendo secciones con docente y cupo: se vinculan a materias del plan desde **Cursos**. Una materia vinculada exige prerrequisitos completados y correquisitos matriculados simultáneamente; los requisitos externos requieren verificación administrativa.
+
+Las matrículas están en la sección **Matrículas**, separadas de las fichas de estudiantes. El período inicia cerrado y solo el Administrador de Sistema puede abrirlo o cerrarlo; el servidor impide guardar matrículas mientras esté cerrado. Al matricularse, cada estudiante puede seleccionar hasta cinco cursos y se validan cupos, año cursado y requisitos curriculares.
+
+El código de cada estudiante se genera automáticamente a partir de su identificador, con el formato `EST-00000001`; no se solicita ni se modifica manualmente.
 
 ## Cuentas de demostración
 
@@ -24,40 +31,39 @@ Todas las cuentas de prueba usan la contraseña `EduCore2026!`.
 | Perfil | Correo |
 |---|---|
 | Administrador de Sistema | `maria.cedeno@educore.edu` |
-| Administrador (solo lectura) | `victor.gomez@educore.edu` |
+| Secretaria (solo lectura) | `victor.gomez@educore.edu` |
 | Coordinador · Ingeniería de Software | `elena.castillo@educore.edu` |
 | Coordinador · Ingeniería de Sistemas | `roberto.mendez@educore.edu` |
-| Coordinadora · Diseño Gráfico | `lucia.perez@educore.edu` |
-| Coordinador · Ciencias Computacionales | `gabriel.nunez@educore.edu` |
 | Docente | `andrea.lopez@educore.edu` |
 | Docente | `carlos.mendez@educore.edu` |
 | Docente | `julio.rivera@educore.edu` |
 | Docente | `ana.castillo@educore.edu` |
-| Docente | `laura.perez@educore.edu` |
-| Docente | `miguel.torres@educore.edu` |
-| Docente | `sofia.diaz@educore.edu` |
-| Docente | `ricardo.gomez@educore.edu` |
 | Estudiante | `javier.rodriguez@educore.edu` |
 
-Hay un coordinador y dos docentes por cada carrera registrada (incluidas las carreras que ya aparecían en el prototipo), además de cinco estudiantes de muestra. Cada estudiante tiene entre cuatro y cinco cursos con día, hora y aula definidos en `schedules`.
+Los datos de demostración incluyen cuentas para Ingeniería de Software e Ingeniería de Sistemas; Ingeniería Civil y Saneamiento y Ambiente quedan con sus planes cargados, sin docentes ni cursos ofertados inventados.
+
+## Facultades y carreras
+
+El catálogo incluye **Facultad de Sistemas y Computación** (Ingeniería de Software e Ingeniería de Sistemas) y **Facultad de Ingeniería Civil** (Ingeniería Civil y Licenciatura en Saneamiento y Ambiente). El módulo **Facultades**, visible únicamente para el Administrador de Sistema y la Secretaria, muestra las carreras registradas y sus cantidades de cursos y estudiantes activos.
 
 ## Horarios y calificaciones
 
 - Docentes y estudiantes tienen el módulo **Mi horario**, que ordena las clases por día y hora; para estudiantes se limita a sus matrículas y muestra docente, aula y enlace a notas.
 - Docentes y estudiantes consultan las calificaciones agrupadas primero por materia.
-- Coordinadores, administradores y Administradores de Sistema las consultan agrupadas primero por estudiante y luego por materia. Solo el Administrador de Sistema puede modificar notas en esa vista.
+- Docentes y Administradores de Sistema gestionan calificaciones en una tabla por materia: pueden añadir evaluaciones para los estudiantes matriculados, renombrarlas o eliminarlas con sus notas, y actualizar las notas. Las matrículas nuevas reciben las evaluaciones vigentes de la materia.
+- Coordinadores y Secretarias consultan las calificaciones agrupadas primero por estudiante y luego por materia, sin modificarlas.
 
 ## Permisos
 
-- **Administrador de Sistema:** acceso total; puede crear, modificar, desactivar y eliminar usuarios; gestionar roles y aprobar solicitudes.
-- **Administrador:** lectura de todos los módulos, sin acciones de escritura.
-- **Coordinador de Carrera:** CRUD de estudiantes, matrículas y cursos limitados a su carrera; puede solicitar altas de estudiantes y docentes y consultar el estado de sus solicitudes.
-- **Docente:** consulta únicamente los cursos que imparte y modifica notas solo de sus cursos; no puede crear estudiantes ni editar cursos.
-- **Estudiante:** consulta sus cursos y calificaciones.
+- **Administrador de Sistema:** acceso total; puede crear, modificar, desactivar y eliminar usuarios; consultar roles, aprobar solicitudes, abrir o cerrar el período de matrícula y gestionar todas las calificaciones.
+- **Secretaria:** lectura de los módulos permitidos, incluida la vista de facultades; no puede realizar acciones de escritura.
+- **Coordinador de Carrera:** CRUD de estudiantes y cursos limitados a su carrera; puede consultar las matrículas de su carrera y solicitar altas de estudiantes y docentes.
+- **Docente:** consulta únicamente los cursos que imparte y gestiona las evaluaciones y notas solo de sus cursos; no puede crear estudiantes ni editar cursos.
+- **Estudiante:** consulta sus cursos y calificaciones; puede gestionar sus matrículas desde **Matrículas** únicamente mientras el Administrador de Sistema mantenga abierto el período.
 
 El registro de cuentas está cerrado al público. Las solicitudes de coordinadores no crean credenciales: un Administrador de Sistema debe aprobarlas y registrar la cuenta con una contraseña temporal.
 
-Los roles personalizados usan uno de los perfiles de permisos existentes (solo lectura, coordinador, docente o estudiante). Los permisos del Administrador de Sistema y los roles base están protegidos para evitar elevar privilegios o bloquear la administración.
+Los roles se consultan desde el directorio, pero no se pueden crear ni modificar en la aplicación. Se puede eliminar un rol personalizado únicamente si no tiene usuarios asignados; los roles base no se pueden eliminar.
 
 ## Notas de seguridad implementadas
 

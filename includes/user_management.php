@@ -1,10 +1,45 @@
 <?php
 declare(strict_types=1);
 
+/** @return array{id: int, student_code: string} */
+function create_student_profile_record(PDO $pdo, ?int $userId, int $careerId, string $name, ?string $email, int $yearLevel, string $status = 'active'): array
+{
+    $temporaryCode = 'TMP-' . bin2hex(random_bytes(12));
+    $insert = $pdo->prepare('INSERT INTO students (user_id,career_id,full_name,email,student_code,year_level,status) VALUES (:user,:career,:name,:email,:code,:year,:status)');
+    $insert->execute([
+        'user' => $userId,
+        'career' => $careerId,
+        'name' => $name,
+        'email' => $email,
+        'code' => $temporaryCode,
+        'year' => $yearLevel,
+        'status' => $status,
+    ]);
+
+    $studentId = (int) $pdo->lastInsertId();
+    if ($studentId < 1) {
+        throw new RuntimeException('No se pudo generar el identificador del estudiante.');
+    }
+
+    $baseCode = 'EST-' . str_pad((string) $studentId, 8, '0', STR_PAD_LEFT);
+    $studentCode = $baseCode;
+    $existingCode = $pdo->prepare('SELECT id FROM students WHERE student_code = :code AND id <> :id');
+    do {
+        $existingCode->execute(['code' => $studentCode, 'id' => $studentId]);
+        if (!$existingCode->fetchColumn()) {
+            break;
+        }
+        $studentCode = $baseCode . '-' . strtoupper(bin2hex(random_bytes(3)));
+    } while (true);
+
+    $pdo->prepare('UPDATE students SET student_code = :code WHERE id = :id')
+        ->execute(['code' => $studentCode, 'id' => $studentId]);
+
+    return ['id' => $studentId, 'student_code' => $studentCode];
+}
+
 function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, string $action): never
 {
-    $profiles = ['admin', 'career_coordinator', 'teacher', 'student'];
-
     if ($action === 'user_request_create') {
         require_roles(['career_coordinator']);
         $name = trim((string) ($_POST['full_name'] ?? ''));
@@ -64,7 +99,6 @@ function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, st
         $password = (string) ($_POST['password'] ?? '');
         $newRole = (string) ($_POST['role'] ?? '');
         $career = (int) ($_POST['career_id'] ?? 0);
-        $code = strtoupper(trim((string) ($_POST['student_code'] ?? '')));
         $query = $pdo->prepare('SELECT id, access_profile FROM roles WHERE name = :name');
         $query->execute(['name' => $newRole]);
         $role = $query->fetch();
@@ -74,7 +108,7 @@ function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, st
         if ($name === '' || mb_strlen($name) > 120 || strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)
             || !$role || ($action === 'user_create' && !password_is_strong($password))
             || ($action === 'user_update' && $password !== '' && !password_is_strong($password))
-            || ($needsCareer && $career < 1) || ($profile === 'student' && $code === '')) {
+            || ($needsCareer && $career < 1)) {
             throw new RuntimeException('Verifica los datos, rol, carrera y política de contraseña.');
         }
         if ($needsCareer) {
@@ -99,8 +133,7 @@ function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, st
             $insert->execute(['role' => $role['id'], 'career' => $needsCareer ? $career : null, 'name' => $name, 'email' => $email, 'hash' => password_hash($password, PASSWORD_DEFAULT)]);
             $id = (int) $pdo->lastInsertId();
             if ($profile === 'student') {
-                $insert = $pdo->prepare('INSERT INTO students (user_id,career_id,full_name,email,student_code,enrollment_year) VALUES (:user,:career,:name,:email,:code,:year)');
-                $insert->execute(['user' => $id, 'career' => $career, 'name' => $name, 'email' => $email, 'code' => $code, 'year' => (int) date('Y')]);
+                create_student_profile_record($pdo, $id, $career, $name, $email, 1);
             }
             if ($requestId) {
                 $pdo->prepare("UPDATE user_requests SET status = 'fulfilled', reviewed_by = :actor, reviewed_at = NOW() WHERE id = :id AND status = 'approved'")->execute(['actor' => $actorId, 'id' => $requestId]);
@@ -130,9 +163,9 @@ function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, st
             $studentId = $query->fetchColumn();
             if ($profile === 'student') {
                 if ($studentId) {
-                    $pdo->prepare("UPDATE students SET career_id = :career, full_name = :name, email = :email, student_code = :code, status = 'active' WHERE id = :id")->execute(['career' => $career, 'name' => $name, 'email' => $email, 'code' => $code, 'id' => $studentId]);
+                    $pdo->prepare("UPDATE students SET career_id = :career, full_name = :name, email = :email, status = 'active' WHERE id = :id")->execute(['career' => $career, 'name' => $name, 'email' => $email, 'id' => $studentId]);
                 } else {
-                    $pdo->prepare('INSERT INTO students (user_id,career_id,full_name,email,student_code,enrollment_year) VALUES (:user,:career,:name,:email,:code,:year)')->execute(['user' => $id, 'career' => $career, 'name' => $name, 'email' => $email, 'code' => $code, 'year' => (int) date('Y')]);
+                    create_student_profile_record($pdo, $id, $career, $name, $email, 1);
                 }
             } elseif ($studentId) {
                 $pdo->prepare('UPDATE students SET user_id = NULL WHERE id = :id')->execute(['id' => $studentId]);
@@ -184,51 +217,24 @@ function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, st
 
     if (str_starts_with($action, 'role_')) {
         require_roles(['system_admin']);
-        $name = strtolower(trim((string) ($_POST['role_name'] ?? '')));
-        $label = trim((string) ($_POST['role_label'] ?? ''));
-        $description = trim((string) ($_POST['role_description'] ?? ''));
-        $profile = (string) ($_POST['access_profile'] ?? '');
-        $id = (int) ($_POST['role_id'] ?? 0);
-        if ($action === 'role_create') {
-            if (!preg_match('/^[a-z][a-z0-9_]{2,39}$/', $name) || $label === '' || mb_strlen($label) > 80 || mb_strlen($description) > 255 || !in_array($profile, $profiles, true)) {
-                throw new RuntimeException('Verifica el nombre, descripción y perfil de acceso del rol.');
-            }
-            $pdo->prepare('INSERT INTO roles (name,label,description,access_profile) VALUES (:name,:label,:description,:profile)')->execute(['name' => $name, 'label' => $label, 'description' => $description, 'profile' => $profile]);
-            $id = (int) $pdo->lastInsertId();
-            audit_log($pdo, $actorId, 'create', 'role', $id, $name);
-            flash('success', 'Rol creado con el perfil seleccionado.');
-        } elseif ($action === 'role_update') {
-            $query = $pdo->prepare('SELECT name FROM roles WHERE id = :id');
-            $query->execute(['id' => $id]);
-            $roleName = $query->fetchColumn();
-            if (!$roleName || $label === '' || mb_strlen($label) > 80 || mb_strlen($description) > 255
-                || (!in_array($roleName, ['system_admin','admin','career_coordinator','teacher','student'], true) && !in_array($profile, $profiles, true))
-                || ($roleName === 'system_admin' && $profile !== 'system_admin')) {
-                throw new RuntimeException('Verifica los datos; el perfil del administrador principal está protegido.');
-            }
-            if (in_array($roleName, ['system_admin','admin','career_coordinator','teacher','student'], true)) {
-                $pdo->prepare('UPDATE roles SET label = :label, description = :description WHERE id = :id')->execute(['label' => $label, 'description' => $description, 'id' => $id]);
-            } else {
-                $pdo->prepare('UPDATE roles SET label = :label, description = :description, access_profile = :profile WHERE id = :id')->execute(['label' => $label, 'description' => $description, 'profile' => $profile, 'id' => $id]);
-            }
-            audit_log($pdo, $actorId, 'update', 'role', $id, (string) $roleName);
-            flash('success', 'Rol actualizado.');
-        } elseif ($action === 'role_delete') {
-            $query = $pdo->prepare('SELECT name FROM roles WHERE id = :id');
-            $query->execute(['id' => $id]);
-            $roleName = $query->fetchColumn();
-            if (!$roleName || in_array($roleName, ['system_admin','admin','career_coordinator','teacher','student'], true)) {
-                throw new RuntimeException('Los roles base del sistema no se pueden eliminar.');
-            }
-            $query = $pdo->prepare('SELECT COUNT(*) FROM users WHERE role_id = :id');
-            $query->execute(['id' => $id]);
-            if ((int) $query->fetchColumn() > 0) {
-                throw new RuntimeException('Reasigna los usuarios de este rol antes de eliminarlo.');
-            }
-            $pdo->prepare('DELETE FROM roles WHERE id = :id')->execute(['id' => $id]);
-            audit_log($pdo, $actorId, 'delete', 'role', $id, (string) $roleName);
-            flash('success', 'Rol eliminado.');
+        if ($action !== 'role_delete') {
+            throw new RuntimeException('La creación y modificación de roles está deshabilitada.');
         }
+        $id = (int) ($_POST['role_id'] ?? 0);
+        $query = $pdo->prepare('SELECT name FROM roles WHERE id = :id');
+        $query->execute(['id' => $id]);
+        $roleName = $query->fetchColumn();
+        if (!$roleName || in_array($roleName, ['system_admin','admin','career_coordinator','teacher','student'], true)) {
+            throw new RuntimeException('Los roles base del sistema no se pueden eliminar.');
+        }
+        $query = $pdo->prepare('SELECT COUNT(*) FROM users WHERE role_id = :id');
+        $query->execute(['id' => $id]);
+        if ((int) $query->fetchColumn() > 0) {
+            throw new RuntimeException('Reasigna los usuarios de este rol antes de eliminarlo.');
+        }
+        $pdo->prepare('DELETE FROM roles WHERE id = :id')->execute(['id' => $id]);
+        audit_log($pdo, $actorId, 'delete', 'role', $id, (string) $roleName);
+        flash('success', 'Rol eliminado.');
         redirect_to('users');
     }
 

@@ -51,6 +51,11 @@
 .course-checks legend { float: none; width: auto; margin: 0 0 3px; color: #687772; font-size: 10px; font-weight: 700; }
 .course-checks label { display: flex; align-items: flex-start; gap: 7px; color: #65736d; font-size: 10px; font-weight: 500; line-height: 1.4; }
 .course-checks input { width: auto !important; min-height: 0 !important; margin-top: 1px; accent-color: #177762; }
+.curriculum-history { padding: 12px; border: 1px solid #e8eeea; border-radius: 8px; }
+.curriculum-history > summary { color: #426d5e; cursor: pointer; font-size: 11px; font-weight: 700; }
+.curriculum-history .course-checks { margin-top: 12px; }
+.course-checks label small { display: block; margin-top: 3px; color: #9a6549; font-size: 9px; }
+.course-checks [hidden] { display: none !important; }
 .catalog-panel { margin-top: 17px; }
 .table-subline { display: block; margin-top: 4px; color: #97a29e; font-size: 9px; font-weight: 400; }
 .action-cell { display: table-cell; min-width: 150px; vertical-align: middle; white-space: normal !important; }
@@ -112,8 +117,33 @@
 .schedule-grade-link { display: inline-flex; min-height: 32px; align-items: center; justify-content: center; gap: 7px; padding: 0 10px; border: 1px solid #dcebe2; border-radius: 7px; background: #f8fbf9; color: #34775e; font-size: 9px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background .16s ease, border-color .16s ease, color .16s ease; }
 .schedule-grade-link::before { width: 14px; height: 14px; background: currentColor; content: ""; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 4v2h10V7H7zm0 4v2h10v-2H7zm0 4v2h6v-2H7z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 4v2h10V7H7zm0 4v2h10v-2H7zm0 4v2h6v-2H7z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .schedule-grade-link:hover { border-color: #c9e0d2; background: #eef7f1; color: #145f4d; }
-.grades-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
+.grades-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 12px; margin: 0 0 14px; }
 .grades-toolbar .table-search { width: min(100%, 340px); }
+.grade-course-filter { display: flex; min-width: 220px; align-items: center; gap: 8px; color: #788681; font-size: 10px; }
+.grade-course-filter select { width: min(100%, 420px); min-height: 36px; padding: 0 10px; border: 1px solid #e4eae6; border-radius: 7px; background: #fff; color: #4f5f59; font-size: 10px; }
+.grade-grid-list { display: grid; gap: 12px; }
+.grade-grid-panel[hidden] { display: none !important; }
+.grade-grid-panel { overflow: hidden; }
+.grade-grid-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #edf1ee; }
+.grade-grid-heading strong { color: #435258; font-size: 12px; }
+.grade-grid-heading span { color: #8f9b96; font-size: 9px; white-space: nowrap; }
+.grade-assessment-management { display: grid; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #edf1ee; }
+.grade-assessment-create-form, .grade-assessment-rename-form { display: flex; align-items: flex-end; gap: 8px; }
+.grade-assessment-create-form label, .grade-assessment-rename-form label { display: grid; min-width: 180px; gap: 5px; color: #788681; font-size: 9px; }
+.grade-assessment-create-form input, .grade-assessment-rename-form input { width: 100%; min-height: 32px; padding: 0 8px; border: 1px solid #e4eae6; border-radius: 6px; outline: 0; background: #fff; color: #4f5f59; font-size: 10px; }
+.grade-assessment-create-form input:focus, .grade-assessment-rename-form input:focus { border-color: #87bba3; box-shadow: 0 0 0 3px #70af9021; }
+.grade-assessment-create-form .button-primary, .grade-assessment-rename-form .button-secondary { min-height: 32px; padding: 0 10px; font-size: 9px; }
+.grade-assessment-manager > summary { width: fit-content; color: #557466; cursor: pointer; font-size: 9px; font-weight: 700; }
+.grade-assessment-manager-list { display: grid; gap: 8px; margin-top: 9px; }
+.grade-assessment-manager-item { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 9px; border: 1px solid #edf1ee; border-radius: 7px; background: #fcfdfc; }
+.grade-assessment-delete-form { flex: 0 0 auto; padding-bottom: 1px; }
+.grade-grid-table th, .grade-grid-table td { vertical-align: middle; }
+.grade-grid-table td:nth-child(2) strong { display: block; color: #46555a; font-size: 10px; }
+.grade-grid-table td:nth-child(2) small { display: block; margin-top: 3px; color: #97a29e; font-size: 8px; }
+.grade-cell-form { display: flex; min-width: 134px; align-items: center; gap: 5px; }
+.grade-cell-form input { width: 78px; min-height: 30px; padding: 0 7px; border: 1px solid #e4eae6; border-radius: 6px; outline: 0; background: #fff; color: #4f5f59; font-size: 10px; }
+.grade-cell-form input:focus, .grade-course-filter select:focus { border-color: #87bba3; box-shadow: 0 0 0 3px #70af9021; }
+.grade-cell-form .button-primary { min-height: 29px; padding: 0 7px; font-size: 9px; }
 .grades-scale { color: #8f9b96; font-size: 9px; }
 .grade-course-list, .grade-student-list { display: grid; gap: 12px; }
 .grade-course, .grade-student { overflow: hidden; }
@@ -149,7 +179,17 @@
   .grade-assessment { align-items: flex-start; flex-direction: column; }
   .grade-assessment-value, .grade-form { width: 100%; }
   .grade-form input { flex: 1; }
-  .grades-toolbar { align-items: flex-start; flex-direction: column; }
+  .grades-toolbar { align-items: stretch; flex-direction: column; }
+  .grades-toolbar .table-search, .grade-course-filter, .grade-course-filter select { width: 100%; }
+  .grade-course-filter { justify-content: space-between; }
+  .grades-scale { align-self: flex-end; }
+  .grade-assessment-create-form, .grade-assessment-manager-item { align-items: stretch; flex-direction: column; }
+  .grade-assessment-create-form label, .grade-assessment-rename-form label { min-width: 0; }
+  .grade-assessment-create-form .button-primary { min-height: 36px; }
+  .grade-assessment-rename-form { flex-wrap: wrap; }
+  .grade-assessment-rename-form label { width: 100%; }
+  .grade-cell-form { min-width: 125px; }
+  .grade-cell-form input { flex: 1; }
 }
 
 /* Responsive shell: keep the full navigation reachable on narrow screens. */
@@ -198,5 +238,24 @@ img, video, canvas, svg { max-width: 100%; }
   .grade-course-summary, .grade-student-summary { padding-right: 12px; padding-left: 12px; }
   .grade-assessments { padding-right: 12px; padding-left: 12px; }
   .schedule-class { grid-template-columns: 48px minmax(0, 1fr); }
+}
+
+.faculty-card { height: 100%; padding: 20px; }
+.faculty-heading { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid #edf1ee; }
+.faculty-code { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border-radius: 11px; background: #e8f4ee; color: #347b62; font-size: 10px; font-weight: 800; }
+.faculty-heading h2 { margin: 0; color: #2c3b40; font-family: Manrope, sans-serif; font-size: 14px; font-weight: 800; }
+.faculty-heading p { margin: 4px 0 0; color: #97a29e; font-size: 9px; }
+.faculty-career-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.faculty-career-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid #f0f3f1; }
+.faculty-career-list li:last-child { padding-bottom: 0; border-bottom: 0; }
+.faculty-career-list li > div { display: grid; gap: 4px; }
+.faculty-career-list strong { color: #53615f; font-size: 10px; }
+.faculty-career-list small, .faculty-career-list li > span, .faculty-empty { color: #97a29e; font-size: 9px; }
+.faculty-career-list li > span { flex: 0 0 auto; text-align: right; }
+.faculty-empty { margin: 15px 0 0; }
+@media (max-width: 479.98px) {
+  .faculty-card { padding: 16px; }
+  .faculty-career-list li { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .faculty-career-list li > span { text-align: left; }
   .schedule-grade-link { max-width: 100%; white-space: normal; }
 }
