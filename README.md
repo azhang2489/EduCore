@@ -26,19 +26,7 @@ El código de cada estudiante se genera automáticamente a partir de su identifi
 
 ## Cuentas de demostración
 
-Todas las cuentas de prueba usan la contraseña `EduCore2026!`.
-
-| Perfil | Correo |
-|---|---|
-| Administrador de Sistema | `maria.cedeno@educore.edu` |
-| Secretaria (solo lectura) | `victor.gomez@educore.edu` |
-| Coordinador · Ingeniería de Software | `elena.castillo@educore.edu` |
-| Coordinador · Ingeniería de Sistemas | `roberto.mendez@educore.edu` |
-| Docente | `andrea.lopez@educore.edu` |
-| Docente | `carlos.mendez@educore.edu` |
-| Docente | `julio.rivera@educore.edu` |
-| Docente | `ana.castillo@educore.edu` |
-| Estudiante | `javier.rodriguez@educore.edu` |
+El esquema crea cuentas de demostración para varios perfiles. Para probar el acceso administrativo, usa `maria.cedeno@educore.edu` con la contraseña `EduCore2026!`. Las demás cuentas se encuentran en los datos de demostración de `database/schema.sql`; no se enumeran aquí.
 
 Los datos de demostración incluyen cuentas para Ingeniería de Software e Ingeniería de Sistemas; Ingeniería Civil y Saneamiento y Ambiente quedan con sus planes cargados, sin docentes ni cursos ofertados inventados.
 
