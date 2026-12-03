@@ -25,6 +25,31 @@ document.querySelectorAll('[data-table-filter]').forEach((input) => {
   updateRows();
 });
 
+document.querySelectorAll('[data-password-policy-input]').forEach((input) => {
+  const field = input.closest('.form-field');
+  const policy = field.querySelector('[data-password-policy]');
+  const optional = input.dataset.passwordPolicyOptional === 'true';
+  const updatePasswordPolicy = () => {
+    const password = input.value;
+    const rules = {
+      length: new TextEncoder().encode(password).length >= 10,
+      lowercase: /[a-z]/.test(password),
+      uppercase: /[A-Z]/.test(password),
+      number: /[0-9]/.test(password),
+      symbol: /[^A-Za-z0-9]/.test(password),
+    };
+
+    policy.hidden = optional && password.length === 0;
+    policy.querySelectorAll('[data-password-rule]').forEach((item) => {
+      const valid = rules[item.dataset.passwordRule];
+      item.dataset.valid = String(valid);
+      item.querySelector('[data-password-rule-status]').textContent = valid ? 'Cumple' : 'Falta';
+    });
+  };
+  input.addEventListener('input', updatePasswordPolicy);
+  updatePasswordPolicy();
+});
+
 document.querySelectorAll('[data-grade-course-filter]').forEach((select) => {
   const panels = document.querySelectorAll('[data-grade-course-panel]');
   const updateCoursePanel = () => {
