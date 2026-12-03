@@ -36,19 +36,28 @@ $enrollmentCount = (int) ($enrollmentCount ?? 0);
     <?php if($studentProfile && $enrolledCourseIds):?>
 <article class="panel-card catalog-panel"><div class="catalog-toolbar"><div class="catalog-title"><h2>Tus cursos matriculados</h2><p><?=count($enrolledCourseIds)?> de 6 cursos</p></div></div><div class="table-responsive"><table class="data-table"><thead><tr><th>CÓDIGO</th><th>MATERIA</th><th>JORNADA</th><th>ESTADO</th></tr></thead><tbody>
         <?php foreach($availableCourses as $course):if(!in_array((int)$course['id'],$enrolledCourseIds,true))continue;?>
-<tr><td><?=e($course['code'])?></td><td><?=e($course['name'])?></td><td><?=e(ucfirst($course['shift']))?></td><td><?=e($course['status']==='active'?'Activo':'Inactivo')?></td></tr>
+<tr data-enrollment-shift-item="enrollment" data-shift="<?=e($course['shift'])?>"><td><?=e($course['code'])?></td><td><?=e($course['name'])?></td><td><?=e(ucfirst($course['shift']))?></td><td><?=e($course['status']==='active'?'Activo':'Inactivo')?></td></tr>
         <?php endforeach;?>
 </tbody></table></div></article>
     <?php endif;?>
     <?php if($studentProfile && $enrollmentPeriodOpen):?>
 <article class="panel-card enrollment-blocks">
     <h2>Matrícula por bloque</h2>
-    <p class="form-hint">El bloque incluye las materias pendientes de un semestre y solo se puede guardar completo si cumples todos sus requisitos y hay ofertas con cupo en el turno elegido. En las carreras de ingeniería se toman las primeras seis materias del semestre.</p>
+    <p class="form-hint">Se muestra el período pendiente que corresponde a tu avance académico, incluidos los períodos de verano. Solo se puede guardar completo si cumples todos sus requisitos y hay ofertas con cupo en el turno elegido.</p>
+    <div class="enrollment-shift-toolbar">
+        <span class="enrollment-shift-label">Filtrar por jornada</span>
+        <div class="enrollment-shift-filters" role="group" aria-label="Filtrar matrículas por jornada" data-enrollment-shift-filter="enrollment">
+            <button type="button" data-shift-filter-value="all" aria-pressed="true">Todas</button>
+            <button type="button" data-shift-filter-value="diurno" aria-pressed="false">Diurno</button>
+            <button type="button" data-shift-filter-value="nocturno" aria-pressed="false">Nocturno</button>
+        </div>
+        <small>El filtro solo cambia la vista; conserva las selecciones.</small>
+    </div>
     <?php if(!$enrollmentBlocks):?><p class="empty-state">No hay materias pendientes agrupadas en bloques para tu plan.</p>
     <?php elseif(!$readyEnrollmentBlocks):?><p class="empty-state">No hay bloques listos para matricular. Puedes revisar qué requisitos u ofertas faltan abajo.</p><?php endif;?>
     <?php foreach($readyEnrollmentBlocks as $block):?>
-    <section class="enrollment-block-card">
-        <div class="enrollment-block-heading"><strong><?=e($block['period_label'])?></strong><span><?=e(ucfirst($block['shift']))?></span></div>
+    <section class="enrollment-block-card" data-enrollment-shift-item="enrollment" data-shift="<?=e($block['shift'])?>">
+        <div class="enrollment-block-heading"><strong><?=e($block['display_label'])?></strong><span><?=e(ucfirst($block['shift']))?></span></div>
         <form method="post" class="enrollment-block-form">
             <input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>">
             <input type="hidden" name="action" value="enrollment_save">
@@ -56,6 +65,7 @@ $enrollmentCount = (int) ($enrollmentCount ?? 0);
             <input type="hidden" name="enrollment_mode" value="block">
             <input type="hidden" name="block_year" value="<?=(int)$block['year_level']?>">
             <input type="hidden" name="block_period" value="<?=e($block['period_label'])?>">
+            <input type="hidden" name="block_part" value="<?=(int)$block['part']?>">
             <input type="hidden" name="block_shift" value="<?=e($block['shift'])?>">
             <?php foreach($block['keep_course_ids'] as $courseId):?><input type="hidden" name="course_ids[]" value="<?=(int)$courseId?>"><?php endforeach;?>
             <ul class="enrollment-block-subjects">
@@ -82,7 +92,7 @@ $enrollmentCount = (int) ($enrollmentCount ?? 0);
         <summary>Ver bloques aún no disponibles (<?=count($unavailableEnrollmentBlocks)?>)</summary>
         <?php foreach($unavailableEnrollmentBlocks as $block):?>
         <section class="enrollment-block-unavailable-item">
-            <div class="enrollment-block-heading"><strong><?=e($block['period_label'])?></strong><span><?=e(ucfirst($block['shift']))?></span></div>
+            <div class="enrollment-block-heading"><strong><?=e($block['display_label'])?></strong><span><?=e(ucfirst($block['shift']))?></span></div>
             <ul class="enrollment-block-reasons"><?php foreach($block['reasons'] as $reason):?><li><?=e($reason)?></li><?php endforeach;?></ul>
         </section>
         <?php endforeach;?>
@@ -91,16 +101,18 @@ $enrollmentCount = (int) ($enrollmentCount ?? 0);
 </article>
 <article class="panel-card edit-panel">
     <h2>Seleccionar cursos</h2>
-    <p class="form-hint">Puedes matricularte en un máximo de seis cursos. Cada oferta indica su jornada diurna o nocturna; los requisitos, el año cursado y los cupos se verifican al guardar.</p>
+    <p class="form-hint">Solo se muestran cursos del período que corresponde a tu avance y con requisitos cumplidos, además de tus matrículas actuales. Puedes matricularte en un máximo de seis cursos.</p>
     <form method="post" class="form-grid app-form">
         <input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>">
         <input type="hidden" name="action" value="enrollment_save">
         <input type="hidden" name="return_page" value="enrollments">
-        <fieldset class="form-field form-field-wide course-checks"><legend>Materias ofertadas</legend>
+        <fieldset class="form-field form-field-wide course-checks enrollment-course-list"><legend>Cursos disponibles para tu período</legend>
             <?php foreach($availableCourses as $course):$isCurrent=in_array((int)$course['id'],$enrolledCourseIds,true);$courseDisabled=!$course['can_enroll']&&!$isCurrent;?>
-            <label>
+            <label class="enrollment-course-option" data-enrollment-shift-item="enrollment" data-shift="<?=e($course['shift'])?>">
                 <input type="checkbox" name="course_ids[]" value="<?=(int)$course['id']?>" <?=$isCurrent?'checked':''?> <?=$courseDisabled?'disabled':''?>>
-                <span><?=e($course['code'])?> · <?=e($course['name'])?> <small>Jornada <?=e(ucfirst($course['shift']))?></small><?php if($course['curriculum_code']):?> <small>(plan <?=e($course['curriculum_code'])?>)</small><?php endif;?> <small><?=$course['enrolled']?> / <?=$course['capacity']?> cupos</small>
+                <span class="enrollment-course-details">
+                    <strong><?=e($course['code'])?> · <?=e($course['name'])?></strong>
+                    <span class="enrollment-course-meta"><span class="enrollment-shift-badge"><?=e(ucfirst($course['shift']))?></span><?php if($course['curriculum_code']):?><span>Plan <?=e($course['curriculum_code'])?></span><?php endif;?><span><?=$course['enrolled']?> / <?=$course['capacity']?> cupos</span></span>
                     <?php if($course['missing_prerequisites']):?><small>Requiere completar: <?=e(implode(', ',array_map(static fn($r)=>$r['code'].' '.$r['name'],$course['missing_prerequisites'])))?>.</small><?php endif;?>
                     <?php if($course['corequisites']):?><small>Debe matricularse junto con: <?=e(implode(', ',array_map(static fn($r)=>$r['code'].' '.$r['name'],$course['corequisites'])))?>.</small><?php endif;?>
                     <?php if($course['already_completed']):?><small>Esta materia ya está registrada como completada.</small><?php endif;?>
@@ -111,7 +123,7 @@ $enrollmentCount = (int) ($enrollmentCount ?? 0);
             </label>
             <?php endforeach;?>
         </fieldset>
-        <?php if(!$availableCourses):?><p class="empty-state">No hay cursos ofertados para tu carrera.</p><?php endif;?>
+        <?php if(!$availableCourses):?><p class="empty-state">No hay cursos ofertados para tu período actual con los requisitos cumplidos.</p><?php endif;?>
         <div class="form-actions"><button class="button-primary" type="submit">Guardar matrícula</button></div>
     </form>
 </article>

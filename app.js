@@ -24,6 +24,24 @@ document.querySelectorAll('[data-grade-course-filter]').forEach((select) => {
   updateCoursePanel();
 });
 
+document.querySelectorAll('[data-enrollment-shift-filter]').forEach((filter) => {
+  const group = filter.dataset.enrollmentShiftFilter;
+  const items = document.querySelectorAll(`[data-enrollment-shift-item="${group}"]`);
+  const buttons = filter.querySelectorAll('[data-shift-filter-value]');
+
+  buttons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const shift = button.dataset.shiftFilterValue;
+      items.forEach((item) => {
+        item.hidden = shift !== 'all' && item.dataset.shift !== shift;
+      });
+      buttons.forEach((filterButton) => {
+        filterButton.setAttribute('aria-pressed', String(filterButton === button));
+      });
+    });
+  });
+});
+
 document.querySelectorAll('form[data-confirm]').forEach((form) => {
   form.addEventListener('submit', (event) => {
     if (!window.confirm(form.dataset.confirm)) event.preventDefault();

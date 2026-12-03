@@ -147,6 +147,7 @@ CREATE TABLE courses (
   CONSTRAINT fk_courses_career FOREIGN KEY (career_id) REFERENCES careers(id),
   CONSTRAINT fk_courses_curriculum_subject FOREIGN KEY (curriculum_subject_id) REFERENCES curriculum_subjects(id) ON DELETE SET NULL,
   CONSTRAINT fk_courses_teacher FOREIGN KEY (teacher_id) REFERENCES users(id),
+  CONSTRAINT chk_courses_capacity_max CHECK (capacity <= 50),
   INDEX idx_courses_curriculum_subject (curriculum_subject_id),
   INDEX idx_courses_career (career_id),
   INDEX idx_courses_teacher (teacher_id),
@@ -864,10 +865,18 @@ INSERT INTO users (role_id, career_id, full_name, email, password_hash) VALUES
 ((SELECT id FROM roles WHERE name='admin'), NULL, 'Víctor Gómez', 'victor.gomez@educore.edu', '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.'),
 ((SELECT id FROM roles WHERE name='career_coordinator'), (SELECT id FROM careers WHERE code='ISW'), 'Elena Castillo', 'elena.castillo@educore.edu', '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.'),
 ((SELECT id FROM roles WHERE name='career_coordinator'), (SELECT id FROM careers WHERE code='ISC'), 'Roberto Méndez', 'roberto.mendez@educore.edu', '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.'),
-((SELECT id FROM roles WHERE name='teacher'), (SELECT id FROM careers WHERE code='ISW'), 'Andrea López', 'andrea.lopez@educore.edu', '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.'),
-((SELECT id FROM roles WHERE name='teacher'), (SELECT id FROM careers WHERE code='ISW'), 'Carlos Méndez', 'carlos.mendez@educore.edu', '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.'),
-((SELECT id FROM roles WHERE name='teacher'), (SELECT id FROM careers WHERE code='ISC'), 'Julio Rivera', 'julio.rivera@educore.edu', '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.'),
-((SELECT id FROM roles WHERE name='teacher'), (SELECT id FROM careers WHERE code='ISC'), 'Ana Castillo', 'ana.castillo@educore.edu', '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.');
+((SELECT id FROM roles WHERE name='career_coordinator'), (SELECT id FROM careers WHERE code='ICV'), 'Camila Morales', 'camila.morales@educore.edu', '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.'),
+((SELECT id FROM roles WHERE name='career_coordinator'), (SELECT id FROM careers WHERE code='TSA'), 'Miguel Herrera', 'miguel.herrera@educore.edu', '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.');
+
+-- Cada materia tiene una cuenta docente propia, compartida entre sus dos turnos.
+INSERT INTO users (role_id, career_id, full_name, email, password_hash)
+SELECT teacher_role.id, cs.career_id,
+       LEFT(CONCAT('Docente ', career.code, '-', LPAD(cs.subject_number, 3, '0'), ' ', cs.name), 120),
+       CONCAT('docente.', LOWER(career.code), '.', LPAD(cs.subject_number, 3, '0'), '@educore.edu'),
+       '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.'
+FROM curriculum_subjects cs
+JOIN careers career ON career.id = cs.career_id
+JOIN roles teacher_role ON teacher_role.name = 'teacher';
 
 INSERT INTO users (role_id, career_id, full_name, email, password_hash) VALUES
 ((SELECT id FROM roles WHERE name='student'), (SELECT id FROM careers WHERE code='ISW'), 'Javier Rodríguez', 'javier.rodriguez@educore.edu', '$2y$10$QNcuTjiKasqSfEibJvX/ru06BGg8wUSpO2aYORsppTDuKgYWBbC2.'),
@@ -879,26 +888,41 @@ INSERT INTO students (user_id, career_id, full_name, email, student_code, year_l
 ((SELECT id FROM users WHERE email='sofia.vargas@educore.edu'), (SELECT id FROM careers WHERE code='ISW'), 'Sofía Vargas', 'sofia.vargas@educore.edu', '2026-ISW-002', 1),
 ((SELECT id FROM users WHERE email='daniela.perez@educore.edu'), (SELECT id FROM careers WHERE code='ISC'), 'Daniela Pérez', 'daniela.perez@educore.edu', '2026-ISC-001', 1);
 
-INSERT INTO courses (career_id, teacher_id, code, name, credits, capacity) VALUES
-((SELECT id FROM careers WHERE code='ISW'), (SELECT id FROM users WHERE email='andrea.lopez@educore.edu'), 'ISW-101', 'Programación Web', 4, 30),
-((SELECT id FROM careers WHERE code='ISW'), (SELECT id FROM users WHERE email='andrea.lopez@educore.edu'), 'ISW-102', 'Diseño de Interfaces', 3, 30),
-((SELECT id FROM careers WHERE code='ISW'), (SELECT id FROM users WHERE email='andrea.lopez@educore.edu'), 'ISW-103', 'Estructuras de Datos', 4, 28),
-((SELECT id FROM careers WHERE code='ISW'), (SELECT id FROM users WHERE email='carlos.mendez@educore.edu'), 'ISW-104', 'Bases de Datos', 4, 30),
-((SELECT id FROM careers WHERE code='ISW'), (SELECT id FROM users WHERE email='carlos.mendez@educore.edu'), 'ISW-105', 'Arquitectura de Software', 3, 25),
-((SELECT id FROM careers WHERE code='ISC'), (SELECT id FROM users WHERE email='julio.rivera@educore.edu'), 'ISC-101', 'Matemática Aplicada', 4, 35),
-((SELECT id FROM careers WHERE code='ISC'), (SELECT id FROM users WHERE email='julio.rivera@educore.edu'), 'ISC-102', 'Fundamentos de Redes', 3, 30),
-((SELECT id FROM careers WHERE code='ISC'), (SELECT id FROM users WHERE email='julio.rivera@educore.edu'), 'ISC-103', 'Sistemas Operativos', 4, 28),
-((SELECT id FROM careers WHERE code='ISC'), (SELECT id FROM users WHERE email='ana.castillo@educore.edu'), 'ISC-104', 'Administración de Servidores', 3, 25),
-((SELECT id FROM careers WHERE code='ISC'), (SELECT id FROM users WHERE email='ana.castillo@educore.edu'), 'ISC-105', 'Seguridad Informática', 4, 30);
+-- Se crean dos ofertas por materia, usando la cuenta docente asociada en ambos turnos.
+INSERT INTO courses (career_id, curriculum_subject_id, teacher_id, code, name, shift, credits, capacity)
+SELECT cs.career_id, cs.id, teacher.id,
+       CONCAT(career.code, '-', LPAD(cs.subject_number, 3, '0'), '-', IF(shift_option.shift = 'diurno', 'D', 'N')),
+       LEFT(cs.name, 140), shift_option.shift, GREATEST(cs.credits, 1), 30
+FROM curriculum_subjects cs
+JOIN careers career ON career.id = cs.career_id
+JOIN users teacher
+  ON teacher.email = CONCAT('docente.', LOWER(career.code), '.', LPAD(cs.subject_number, 3, '0'), '@educore.edu')
+CROSS JOIN (
+  SELECT 'diurno' AS shift
+  UNION ALL
+  SELECT 'nocturno'
+) AS shift_option;
 
 INSERT INTO schedules (course_id, weekday, starts_at, ends_at, classroom)
-SELECT id, MOD(id - 1, 5) + 1, MAKETIME(8 + MOD(id, 7), 0, 0), MAKETIME(9 + MOD(id, 7), 0, 0), CONCAT('Aula ', 100 + id) FROM courses;
+SELECT id, MOD(id - 1, 5) + 1,
+       CASE WHEN shift = 'diurno' THEN MAKETIME(8 + MOD(id, 7), 0, 0) ELSE MAKETIME(17 + MOD(id, 5), 0, 0) END,
+       CASE WHEN shift = 'diurno' THEN MAKETIME(9 + MOD(id, 7), 0, 0) ELSE MAKETIME(18 + MOD(id, 5), 0, 0) END,
+       CONCAT('Aula ', 100 + id)
+FROM courses;
 
 -- Cada estudiante de demostración queda matriculado en cuatro cursos de su carrera.
 INSERT INTO enrollments (student_id, course_id)
-SELECT s.id, c.id FROM students s JOIN courses c ON c.career_id=s.career_id WHERE s.student_code IN ('2026-ISW-001','2026-ISW-002') AND c.code IN ('ISW-101','ISW-102','ISW-103','ISW-104');
+SELECT s.id, c.id
+FROM students s
+JOIN courses c ON c.career_id = s.career_id AND c.shift = 'diurno'
+JOIN curriculum_subjects cs ON cs.id = c.curriculum_subject_id
+WHERE s.student_code IN ('2026-ISW-001','2026-ISW-002') AND cs.subject_number BETWEEN 1 AND 4;
 INSERT INTO enrollments (student_id, course_id)
-SELECT s.id, c.id FROM students s JOIN courses c ON c.career_id=s.career_id WHERE s.student_code='2026-ISC-001' AND c.code IN ('ISC-101','ISC-102','ISC-103','ISC-104');
+SELECT s.id, c.id
+FROM students s
+JOIN courses c ON c.career_id = s.career_id AND c.shift = 'diurno'
+JOIN curriculum_subjects cs ON cs.id = c.curriculum_subject_id
+WHERE s.student_code = '2026-ISC-001' AND cs.subject_number BETWEEN 1 AND 4;
 
 INSERT INTO grades (enrollment_id, assessment_name, score, updated_by)
 SELECT e.id, 'Parcial 1', 72 + MOD(e.id * 7, 27), c.teacher_id FROM enrollments e JOIN courses c ON c.id=e.course_id;

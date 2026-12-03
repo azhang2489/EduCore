@@ -65,6 +65,10 @@ function create_student_user_account(PDO $pdo, int $careerId, string $name, stri
 
 function posted_student_subject_ids(string $field): array
 {
+    if (($_POST[$field . '_submitted'] ?? null) !== '1') {
+        throw new RuntimeException('No se recibieron los datos curriculares del estudiante.');
+    }
+
     $values = $_POST[$field] ?? [];
     if (!is_array($values)) {
         return [];
@@ -84,6 +88,15 @@ function posted_student_subject_ids(string $field): array
     return array_values($ids);
 }
 
+function student_initial_requirement_verification_ids(PDO $pdo, int $careerId, array $verifiedRequirementIds): array
+{
+    $query = $pdo->prepare("SELECT id FROM curriculum_subjects WHERE career_id = :career AND UPPER(external_requirement) LIKE '%PRE-UNIVERSITARIO%'");
+    $query->execute(['career' => $careerId]);
+    $preuniversityRequirementIds = array_map('intval', $query->fetchAll(PDO::FETCH_COLUMN));
+
+    return array_values(array_unique(array_merge($verifiedRequirementIds, $preuniversityRequirementIds)));
+}
+
 function save_student_curriculum_history(PDO $pdo, int $studentId, int $careerId, int $actorId, array $completedSubjectIds, array $verifiedRequirementIds): void
 {
     if ($completedSubjectIds) {
@@ -93,12 +106,17 @@ function save_student_curriculum_history(PDO $pdo, int $studentId, int $careerId
         if (count($check->fetchAll(PDO::FETCH_COLUMN)) !== count($completedSubjectIds)) {
             throw new RuntimeException('Las materias completadas deben pertenecer a la carrera del estudiante.');
         }
-
-        $insert = $pdo->prepare('INSERT IGNORE INTO student_completed_subjects (student_id,subject_id,recorded_by) VALUES (:student,:subject,:actor)');
-        foreach ($completedSubjectIds as $subjectId) {
-            $insert->execute(['student' => $studentId, 'subject' => $subjectId, 'actor' => $actorId]);
-        }
     }
+
+    $deleteCompletedSql = 'DELETE completed_row FROM student_completed_subjects completed_row
+        JOIN curriculum_subjects subject ON subject.id = completed_row.subject_id
+        WHERE completed_row.student_id = ? AND subject.career_id = ?';
+    $deleteCompletedParams = [$studentId, $careerId];
+    if ($completedSubjectIds) {
+        $deleteCompletedSql .= ' AND completed_row.subject_id NOT IN (' . implode(',', array_fill(0, count($completedSubjectIds), '?')) . ')';
+        $deleteCompletedParams = array_merge($deleteCompletedParams, $completedSubjectIds);
+    }
+    $pdo->prepare($deleteCompletedSql)->execute($deleteCompletedParams);
 
     if ($verifiedRequirementIds) {
         $marks = implode(',', array_fill(0, count($verifiedRequirementIds), '?'));
@@ -107,11 +125,26 @@ function save_student_curriculum_history(PDO $pdo, int $studentId, int $careerId
         if (count($check->fetchAll(PDO::FETCH_COLUMN)) !== count($verifiedRequirementIds)) {
             throw new RuntimeException('Los requisitos externos deben pertenecer a la carrera del estudiante.');
         }
+    }
 
-        $insert = $pdo->prepare('INSERT IGNORE INTO student_requirement_verifications (student_id,subject_id,verified_by) VALUES (:student,:subject,:actor)');
-        foreach ($verifiedRequirementIds as $subjectId) {
-            $insert->execute(['student' => $studentId, 'subject' => $subjectId, 'actor' => $actorId]);
-        }
+    $deleteVerifiedSql = 'DELETE verified_row FROM student_requirement_verifications verified_row
+        JOIN curriculum_subjects subject ON subject.id = verified_row.subject_id
+        WHERE verified_row.student_id = ? AND subject.career_id = ? AND subject.external_requirement IS NOT NULL';
+    $deleteVerifiedParams = [$studentId, $careerId];
+    if ($verifiedRequirementIds) {
+        $deleteVerifiedSql .= ' AND verified_row.subject_id NOT IN (' . implode(',', array_fill(0, count($verifiedRequirementIds), '?')) . ')';
+        $deleteVerifiedParams = array_merge($deleteVerifiedParams, $verifiedRequirementIds);
+    }
+    $pdo->prepare($deleteVerifiedSql)->execute($deleteVerifiedParams);
+
+    $insertCompleted = $pdo->prepare('INSERT IGNORE INTO student_completed_subjects (student_id,subject_id,recorded_by) VALUES (:student,:subject,:actor)');
+    foreach ($completedSubjectIds as $subjectId) {
+        $insertCompleted->execute(['student' => $studentId, 'subject' => $subjectId, 'actor' => $actorId]);
+    }
+
+    $insertVerified = $pdo->prepare('INSERT IGNORE INTO student_requirement_verifications (student_id,subject_id,verified_by) VALUES (:student,:subject,:actor)');
+    foreach ($verifiedRequirementIds as $subjectId) {
+        $insertVerified->execute(['student' => $studentId, 'subject' => $subjectId, 'actor' => $actorId]);
     }
 }
 
@@ -216,6 +249,7 @@ function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, st
             $id = (int) $pdo->lastInsertId();
             if ($profile === 'student') {
                 $student = create_student_profile_record($pdo, $id, $career, $name, $email, $studentYearLevel, $studentStatus);
+                $verifiedRequirementIds = student_initial_requirement_verification_ids($pdo, $career, $verifiedRequirementIds);
                 save_student_curriculum_history($pdo, $student['id'], $career, $actorId, $completedSubjectIds, $verifiedRequirementIds);
             }
             if ($requestId) {
@@ -251,6 +285,7 @@ function handle_user_management_action(PDO $pdo, int $actorId, int $careerId, st
                 } else {
                     $student = create_student_profile_record($pdo, $id, $career, $name, $email, $studentYearLevel, $studentStatus);
                     $studentId = $student['id'];
+                    $verifiedRequirementIds = student_initial_requirement_verification_ids($pdo, $career, $verifiedRequirementIds);
                 }
                 save_student_curriculum_history($pdo, (int) $studentId, $career, $actorId, $completedSubjectIds, $verifiedRequirementIds);
             } elseif ($studentId) {

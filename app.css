@@ -261,22 +261,45 @@ img, video, canvas, svg { max-width: 100%; }
   .schedule-grade-link { max-width: 100%; white-space: normal; }
 }
 
-.enrollment-blocks { display: grid; gap: 14px; }
-.enrollment-block-card { padding: 14px; border: 1px solid #edf1ee; border-radius: 10px; }
-.enrollment-block-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #435258; font-size: 11px; }
+.enrollment-blocks { display: grid; gap: 14px; padding: 20px; }
+.enrollment-block-card { padding: 18px; border: 1px solid #e8efeb; border-radius: 12px; background: #fff; box-shadow: 0 5px 16px rgb(34 55 49 / 4%); }
+.enrollment-block-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #344b45; font-size: 13px; }
 .enrollment-block-heading span { padding: 5px 8px; border-radius: 6px; background: #eaf5ef; color: #46856d; font-size: 9px; font-weight: 700; }
 .enrollment-block-subjects { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
-.enrollment-block-subjects li { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #53615f; font-size: 10px; }
-.enrollment-block-subjects li > span:first-child { flex: 1; }
-.enrollment-block-subjects select { width: min(100%, 430px); }
+.enrollment-block-subjects li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, .9fr); align-items: center; gap: 14px; padding: 10px 12px; border: 1px solid #edf1ee; border-radius: 9px; background: #fbfcfb; color: #53615f; font-size: 12px; }
+.enrollment-block-subjects li > span:first-child { min-width: 0; line-height: 1.5; }
+.enrollment-block-subjects select { width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid #dfe8e3; border-radius: 8px; background: #fff; color: #40564f; font-size: 11px; }
 .enrollment-block-reasons { display: grid; gap: 5px; margin: 10px 0 0; padding-left: 18px; color: #a56848; font-size: 9px; line-height: 1.5; }
-.enrollment-block-form > button { margin-top: 4px; }
+.enrollment-block-form > button { min-height: 40px; margin-top: 5px; padding: 0 16px; }
 .enrollment-block-unavailable-list { padding: 12px 14px; border: 1px solid #f1e8dc; border-radius: 10px; background: #fffdf9; }
 .enrollment-block-unavailable-list > summary { color: #8d755c; cursor: pointer; font-size: 10px; font-weight: 700; }
 .enrollment-block-unavailable-item { padding: 12px 0; border-top: 1px solid #f1e8dc; }
 .enrollment-block-unavailable-item:first-of-type { margin-top: 12px; }
+.enrollment-shift-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 13px; padding: 11px 13px; border: 1px solid #e8efeb; border-radius: 10px; background: #f8fbf9; }
+.enrollment-shift-label { color: #52665e; font-size: 11px; font-weight: 700; }
+.enrollment-shift-toolbar > small { color: #87958e; font-size: 10px; }
+.enrollment-shift-filters { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid #e2ebe5; border-radius: 9px; background: #fff; }
+.enrollment-shift-filters button { min-height: 31px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #74827b; font-size: 10px; font-weight: 700; cursor: pointer; }
+.enrollment-shift-filters button[aria-pressed="true"] { background: #177762; color: #fff; box-shadow: 0 2px 6px rgb(23 119 98 / 18%); }
+.enrollment-shift-filters button:focus-visible { outline: 2px solid #87bba3; outline-offset: 2px; }
+[data-enrollment-shift-item][hidden] { display: none !important; }
+.enrollment-course-list { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; padding: 16px; background: #fcfdfc; }
+.enrollment-course-list legend { grid-column: 1 / -1; margin-bottom: 4px; font-size: 12px; }
+.course-checks .enrollment-course-option { align-items: flex-start; gap: 11px; min-width: 0; padding: 13px; border: 1px solid #e8eeea; border-radius: 10px; background: #fff; color: #53615f; font-size: 12px; line-height: 1.45; transition: border-color .16s ease, background .16s ease, box-shadow .16s ease; }
+.course-checks .enrollment-course-option:hover { border-color: #c9e0d2; background: #fbfefc; }
+.course-checks .enrollment-course-option:has(input:checked) { border-color: #8dbca2; background: #f4faf6; box-shadow: 0 0 0 2px rgb(75 145 105 / 8%); }
+.course-checks .enrollment-course-option input { flex: 0 0 auto; width: 18px !important; height: 18px; margin: 2px 0 0; }
+.enrollment-course-details { display: grid; min-width: 0; gap: 7px; }
+.enrollment-course-details > strong { color: #344b45; font-size: 12px; font-weight: 750; line-height: 1.45; }
+.enrollment-course-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #87958e; font-size: 10px; }
+.enrollment-shift-badge { padding: 3px 7px; border-radius: 999px; background: #eaf5ef; color: #347b62; font-size: 9px; font-weight: 700; }
+.course-checks .enrollment-course-details small { margin-top: 0; color: #9a6549; font-size: 10px; line-height: 1.4; }
 @media (max-width: 600px) {
+  .enrollment-blocks { padding: 14px; }
   .enrollment-block-card { padding: 11px; }
-  .enrollment-block-subjects li { align-items: flex-start; flex-direction: column; }
+  .enrollment-block-subjects li { grid-template-columns: 1fr; }
   .enrollment-block-subjects select { width: 100%; }
+  .enrollment-course-list { grid-template-columns: 1fr; padding: 12px; }
+  .enrollment-shift-toolbar { align-items: flex-start; }
+  .enrollment-shift-toolbar > small { flex-basis: 100%; }
 }
