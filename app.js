@@ -1,13 +1,28 @@
 'use strict';
 
 document.querySelectorAll('[data-table-filter]').forEach((input) => {
-  input.addEventListener('input', () => {
-    const group = input.dataset.tableFilter;
+  const group = input.dataset.tableFilter;
+  const rows = document.querySelectorAll(`[data-search-row="${group}"]`);
+  const selectFilters = Array.from(document.querySelectorAll(`[data-table-filter-select="${group}"]`));
+  const count = document.querySelector(`[data-table-filter-count="${group}"]`);
+  const emptyRow = document.querySelector(`[data-table-filter-empty="${group}"]`);
+  const updateRows = () => {
     const term = input.value.trim().toLocaleLowerCase('es');
-    document.querySelectorAll(`[data-search-row="${group}"]`).forEach((row) => {
-      row.hidden = !row.textContent.toLocaleLowerCase('es').includes(term);
+    let visibleRows = 0;
+    rows.forEach((row) => {
+      const matchesText = row.textContent.toLocaleLowerCase('es').includes(term);
+      const matchesSelects = selectFilters.every((filter) => (
+        !filter.value || row.dataset[filter.dataset.tableFilterSelectField] === filter.value
+      ));
+      row.hidden = !matchesText || !matchesSelects;
+      if (!row.hidden) visibleRows += 1;
     });
-  });
+    if (count) count.textContent = String(visibleRows);
+    if (emptyRow) emptyRow.hidden = visibleRows > 0;
+  };
+  input.addEventListener('input', updateRows);
+  selectFilters.forEach((filter) => filter.addEventListener('change', updateRows));
+  updateRows();
 });
 
 document.querySelectorAll('[data-grade-course-filter]').forEach((select) => {

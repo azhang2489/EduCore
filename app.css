@@ -81,6 +81,10 @@
 .empty-state { padding: 28px; text-align: center; }
 .catalog-toolbar .table-search { flex-shrink: 0; }
 .catalog-toolbar .table-search input { font-size: 10px; }
+.user-directory-filters { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.user-directory-filters .table-search { width: 190px; flex: 1 1 190px; }
+.user-directory-filters select { width: 145px; height: 33px; padding: 0 9px; border: 1px solid #edf0ed; border-radius: 8px; background: #fbfcfb; color: #586762; font-size: 10px; }
+.user-directory-filters select[data-table-filter-select-field="careerId"] { width: 175px; }
 .app-footer { margin-top: 24px; }
 .visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
 @media (max-width: 991.98px) {
@@ -221,6 +225,9 @@ img, video, canvas, svg { max-width: 100%; }
   .role-badge { width: fit-content; }
   .catalog-toolbar { align-items: stretch; flex-direction: column; }
   .catalog-toolbar .table-search { width: 100%; }
+  .user-directory-filters { width: 100%; justify-content: flex-start; }
+  .user-directory-filters .table-search { width: 100%; flex: 1 1 100%; }
+  .user-directory-filters select { flex: 1 1 140px; }
   .edit-panel { padding: 16px; }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .form-field-wide, .form-actions { grid-column: auto; }

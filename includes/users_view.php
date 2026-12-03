@@ -22,6 +22,21 @@ $studentFieldCareer = $formCareer;
 $studentFieldYear = (int) ($editUser['student_year_level'] ?? 1);
 $studentFieldStatus = (string) ($editUser['student_status'] ?? 'active');
 $studentFieldHidden = $formRoleProfile !== 'student';
+$directoryRoleOptions = [];
+$directoryCareerOptions = [];
+$hasUsersWithoutCareer = false;
+foreach ($users as $account) {
+    $roleName = (string) $account['role_name'];
+    $directoryRoleOptions[$roleName] = $roleLabels[$roleName] ?? (string) $account['role_label'];
+    $careerId = (int) ($account['career_id'] ?? 0);
+    if ($careerId > 0) {
+        $directoryCareerOptions[$careerId] = (string) $account['career_name'];
+    } else {
+        $hasUsersWithoutCareer = true;
+    }
+}
+asort($directoryRoleOptions, SORT_NATURAL | SORT_FLAG_CASE);
+asort($directoryCareerOptions, SORT_NATURAL | SORT_FLAG_CASE);
 ?>
 <div class="page-heading"><div><p class="eyebrow">CONTROL DE ACCESO</p><h1>Usuarios y roles</h1><p class="page-subtitle"><?=$isCoordinator?'Solicita nuevas cuentas para tu carrera.':($isSystemAdmin?'Administra cuentas, perfiles de acceso y solicitudes.':'Directorio de usuarios.')?></p></div></div>
 <?php if($isCoordinator):?>
@@ -33,5 +48,60 @@ $studentFieldHidden = $formRoleProfile !== 'student';
 <article class="panel-card catalog-panel"><div class="catalog-toolbar"><div class="catalog-title"><h2>Solicitudes de alta</h2><p><?=count($requests)?> solicitudes</p></div></div><div class="table-responsive"><table class="data-table"><thead><tr><th>PERSONA</th><th>PERFIL</th><th>CARRERA</th><th>COORDINADOR</th><th>ESTADO</th><th>ACCIONES</th></tr></thead><tbody><?php foreach($requests as $request):?><tr><td><strong><?=e($request['full_name'])?></strong><small class="table-subline"><?=e($request['email'])?><?=!empty($request['message'])?' · '.e($request['message']):''?></small></td><td><?=e($request['requested_role']==='teacher'?'Docente':'Estudiante')?></td><td><?=e($request['career_name'])?></td><td><?=e($request['coordinator_name'])?></td><td><?=e($requestStatusLabels[$request['status']]??$request['status'])?></td><td><?php if($request['status']==='pending'):?><form method="post"><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="user_request_review"><input type="hidden" name="return_page" value="users"><input type="hidden" name="request_id" value="<?=(int)$request['id']?>"><button class="button-secondary button-small" name="decision" value="approved" type="submit">Aprobar</button> <button class="button-secondary button-small" name="decision" value="rejected" type="submit">Rechazar</button></form><?php elseif($request['status']==='approved'):?><a class="row-action" href="index.php?page=users&amp;request=<?=(int)$request['id']?>#user-form">Completar alta</a><?php endif;?></td></tr><?php endforeach;?><?php if(!$requests):?><tr><td colspan="6">No hay solicitudes.</td></tr><?php endif;?></tbody></table></div></article>
 <article class="panel-card catalog-panel"><div class="catalog-toolbar"><div class="catalog-title"><h2>Roles del sistema</h2><p><?=count($roles)?> roles · solo consulta y eliminación de roles personalizados vacíos</p></div></div><div class="table-responsive"><table class="data-table"><thead><tr><th>ROL</th><th>PERFIL</th><th>USUARIOS</th><th>ACCIONES</th></tr></thead><tbody><?php foreach($roles as $r):?><tr><td><strong><?=e($roleLabels[$r['name']]??$r['label'])?></strong><small class="table-subline"><?=e($r['name'])?> · <?=e($r['description'])?></small></td><td><?=e($roleLabels[$r['access_profile']]??$r['access_profile'])?></td><td><?=(int)$r['user_count']?></td><td><?php if(!in_array($r['name'],['system_admin','admin','career_coordinator','teacher','student'],true)&&!(int)$r['user_count']):?><form method="post" data-confirm="¿Eliminar este rol?"><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="role_delete"><input type="hidden" name="return_page" value="users"><input type="hidden" name="role_id" value="<?=(int)$r['id']?>"><button class="row-action danger" type="submit">Eliminar</button></form><?php else:?>—<?php endif;?></td></tr><?php endforeach;?></tbody></table></div></article>
 <?php endif;?>
-<?php if(in_array($role,['system_admin','admin'],true)):?><article class="panel-card catalog-panel"><div class="catalog-toolbar"><div class="catalog-title"><h2>Directorio de usuarios</h2><p><?=count($users)?> cuentas</p></div><label class="table-search"><input type="search" placeholder="Buscar usuario" data-table-filter="users"></label></div><div class="table-responsive"><table class="data-table"><thead><tr><th>USUARIO</th><th>ROL</th><th>CARRERA</th><th>ESTADO</th><?php if($isSystemAdmin):?><th>ACCIONES</th><?php endif;?></tr></thead><tbody><?php foreach($users as $account):?><tr data-search-row="users"><td><strong><?=e($account['full_name'])?></strong><small class="table-subline"><?=e($account['email'])?></small></td><td><?=e($roleLabels[$account['role_name']]??$account['role_label'])?></td><td><?=e($account['career_name']?:'—')?></td><td><?=e($account['status'])?></td><?php if($isSystemAdmin):?><td><?php if((int)$account['id']!==(int)$user['id']):?><a class="row-action" href="index.php?page=users&amp;edit=<?=(int)$account['id']?>#user-form">Editar</a><form method="post"><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="user_status"><input type="hidden" name="return_page" value="users"><input type="hidden" name="user_id" value="<?=(int)$account['id']?>"><button class="button-secondary button-small" type="submit"><?=$account['status']==='active'?'Desactivar':'Activar'?></button></form><form method="post" data-confirm="¿Eliminar esta cuenta? Los datos académicos se conservarán."><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="user_delete"><input type="hidden" name="return_page" value="users"><input type="hidden" name="user_id" value="<?=(int)$account['id']?>"><button class="row-action danger" type="submit">Eliminar</button></form><?php endif;?></td><?php endif;?></tr><?php endforeach;?></tbody></table></div></article><?php endif;?>
+<?php if(in_array($role,['system_admin','admin'],true)):?>
+<article class="panel-card catalog-panel">
+    <div class="catalog-toolbar">
+        <div class="catalog-title">
+            <h2>Directorio de usuarios</h2>
+            <p><span data-table-filter-count="users"><?=count($users)?></span> de <?=count($users)?> cuentas</p>
+        </div>
+        <div class="user-directory-filters">
+            <label class="table-search"><input type="search" placeholder="Buscar usuario" aria-label="Buscar por nombre o correo" data-table-filter="users"></label>
+            <select aria-label="Filtrar por rol" data-table-filter-select="users" data-table-filter-select-field="role">
+                <option value="">Todos los roles</option>
+                <?php foreach($directoryRoleOptions as $roleName=>$roleLabel):?>
+                <option value="<?=e($roleName)?>"><?=e($roleLabel)?></option>
+                <?php endforeach;?>
+            </select>
+            <select aria-label="Filtrar por carrera" data-table-filter-select="users" data-table-filter-select-field="careerId">
+                <option value="">Todas las carreras</option>
+                <?php if($hasUsersWithoutCareer):?><option value="0">Sin carrera</option><?php endif;?>
+                <?php foreach($directoryCareerOptions as $careerId=>$careerName):?>
+                <option value="<?=(int)$careerId?>"><?=e($careerName)?></option>
+                <?php endforeach;?>
+            </select>
+            <select aria-label="Filtrar por estado" data-table-filter-select="users" data-table-filter-select-field="status">
+                <option value="">Todos los estados</option>
+                <option value="active">Activos</option>
+                <option value="inactive">Inactivos</option>
+            </select>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>USUARIO</th><th>ROL</th><th>CARRERA</th><th>ESTADO</th><?php if($isSystemAdmin):?><th>ACCIONES</th><?php endif;?></tr></thead>
+            <tbody>
+                <?php foreach($users as $account):?>
+                <tr data-search-row="users" data-role="<?=e($account['role_name'])?>" data-career-id="<?=(int)($account['career_id']??0)?>" data-status="<?=e($account['status'])?>">
+                    <td><strong><?=e($account['full_name'])?></strong><small class="table-subline"><?=e($account['email'])?></small></td>
+                    <td><?=e($roleLabels[$account['role_name']]??$account['role_label'])?></td>
+                    <td><?=e($account['career_name']?:'—')?></td>
+                    <td><?=e($account['status'])?></td>
+                    <?php if($isSystemAdmin):?>
+                    <td>
+                        <?php if((int)$account['id']!==(int)$user['id']):?>
+                        <a class="row-action" href="index.php?page=users&amp;edit=<?=(int)$account['id']?>#user-form">Editar</a>
+                        <form method="post"><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="user_status"><input type="hidden" name="return_page" value="users"><input type="hidden" name="user_id" value="<?=(int)$account['id']?>"><button class="button-secondary button-small" type="submit"><?=$account['status']==='active'?'Desactivar':'Activar'?></button></form>
+                        <form method="post" data-confirm="¿Eliminar esta cuenta? Los datos académicos se conservarán."><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="user_delete"><input type="hidden" name="return_page" value="users"><input type="hidden" name="user_id" value="<?=(int)$account['id']?>"><button class="row-action danger" type="submit">Eliminar</button></form>
+                        <?php endif;?>
+                    </td>
+                    <?php endif;?>
+                </tr>
+                <?php endforeach;?>
+                <tr data-table-filter-empty="users" hidden><td colspan="<?=$isSystemAdmin?5:4?>">No hay usuarios que coincidan con los filtros.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</article>
+<?php endif;?>
 <?php endif;?>
