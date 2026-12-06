@@ -24,6 +24,8 @@ $isSystemAdmin = $role === 'system_admin';
 $isCoordinator = $role === 'career_coordinator';
 $isTeacher = $role === 'teacher';
 $enrollmentPeriodOpen = false;
+$enrollmentPeriodNumber = 0;
+$enrollmentLocked = false;
 $allowed = $pagesByRole[$role] ?? [];
 $page = (string)($_GET['page'] ?? 'dashboard');
 if (!in_array($page, $allowed, true)) $page = 'dashboard';
@@ -72,9 +74,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $pdo instanceof PDO) {
             $isOpenValue = (string) ($_POST['is_open'] ?? '');
             if (!in_array($isOpenValue, ['0', '1'], true)) throw new RuntimeException('Estado de período de matrícula inválido.');
             $pdo->beginTransaction();
-            $setting = $pdo->query('SELECT id FROM enrollment_period_settings WHERE id=1 FOR UPDATE')->fetchColumn();
-            if ($setting === false) throw new RuntimeException('No se encontró la configuración del período de matrícula.');
-            $pdo->prepare('UPDATE enrollment_period_settings SET is_open=:is_open,updated_by=:actor WHERE id=1')->execute(['is_open'=>(int)$isOpenValue,'actor'=>$actorId]);
+            $setting = $pdo->query('SELECT is_open FROM enrollment_period_settings WHERE id=1 FOR UPDATE')->fetch();
+            if (!$setting) throw new RuntimeException('No se encontró la configuración del período de matrícula.');
+            if ((int)$setting['is_open'] === (int)$isOpenValue) throw new RuntimeException('El período ya tiene ese estado.');
+            if ($isOpenValue === '1') {
+                $pdo->prepare('UPDATE enrollment_period_settings SET is_open=1,period_number=period_number+1,updated_by=:actor WHERE id=1')->execute(['actor'=>$actorId]);
+            } else {
+                $pdo->prepare('UPDATE enrollment_period_settings SET is_open=0,updated_by=:actor WHERE id=1')->execute(['actor'=>$actorId]);
+            }
             $pdo->commit();
             audit_log($pdo,$actorId,$isOpenValue === '1' ? 'open_enrollment_period' : 'close_enrollment_period','enrollment_period',1);
             flash('success',$isOpenValue === '1' ? 'El período de matrícula está abierto.' : 'El período de matrícula está cerrado.');
@@ -88,17 +95,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $pdo instanceof PDO) {
             $blockCourseIds=$normalizeCourseIds($_POST['block_course_ids']??[]);
             $courseIds=array_values(array_unique(array_merge($normalizeCourseIds($_POST['course_ids']??[]),$blockCourseIds)));
             sort($courseIds,SORT_NUMERIC);
-            if(count($courseIds)>6) throw new RuntimeException('Se permite un máximo de seis cursos.');
             $pdo->beginTransaction();
-            $periodQuery=$pdo->query('SELECT is_open FROM enrollment_period_settings WHERE id=1 FOR UPDATE');
-            $periodOpen=$periodQuery->fetchColumn();
-            if($periodOpen===false) throw new RuntimeException('No se encontró la configuración del período de matrícula.');
-            if(!(bool)$periodOpen) throw new RuntimeException('El período de matrícula está cerrado.');
+            $periodQuery=$pdo->query('SELECT is_open,period_number FROM enrollment_period_settings WHERE id=1 FOR UPDATE');
+            $periodSetting=$periodQuery->fetch();
+            if(!$periodSetting) throw new RuntimeException('No se encontró la configuración del período de matrícula.');
+            if(!(bool)$periodSetting['is_open']) throw new RuntimeException('El período de matrícula está cerrado.');
+            $periodNumber=(int)$periodSetting['period_number'];
             $studentQuery=$pdo->prepare("SELECT s.id,s.career_id,s.year_level,c.code career_code FROM students s JOIN careers c ON c.id=s.career_id WHERE s.user_id=:user AND s.status='active' FOR UPDATE");
             $studentQuery->execute(['user'=>$actorId]);$student=$studentQuery->fetch();
             if(!$student) throw new RuntimeException('No tienes un perfil de estudiante activo para matricularte.');
             $studentId=(int)$student['id'];$career=(int)$student['career_id'];$careerCode=(string)$student['career_code'];$year=(int)$student['year_level'];
+            $periodLock=$pdo->prepare('SELECT 1 FROM student_enrollment_periods WHERE student_id=:student AND period_number=:period');
+            $periodLock->execute(['student'=>$studentId,'period'=>$periodNumber]);
+            if($periodLock->fetchColumn()) throw new RuntimeException('Ya confirmaste tu matrícula para este período y no puedes cambiarla.');
             $q=$pdo->prepare("SELECT course_id FROM enrollments WHERE student_id=:student AND status='enrolled' FOR UPDATE");$q->execute(['student'=>$studentId]);$currentCourseIds=array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));
+            $courseIds=array_values(array_unique(array_merge($currentCourseIds,$courseIds)));
+            sort($courseIds,SORT_NUMERIC);
+            if(!$courseIds) throw new RuntimeException('Selecciona al menos un curso para confirmar tu matrícula.');
+            $newCourseIds=array_values(array_diff($courseIds,$currentCourseIds));
+            if(count($newCourseIds)>6) throw new RuntimeException('Puedes matricular hasta seis cursos nuevos por período.');
             $q=$pdo->prepare('SELECT subject_id FROM student_completed_subjects WHERE student_id=:student');$q->execute(['student'=>$studentId]);$completedSubjectSet=array_fill_keys(array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN)),true);
             $q=$pdo->prepare('SELECT subject_id FROM student_requirement_verifications WHERE student_id=:student');$q->execute(['student'=>$studentId]);$verifiedRequirementSet=array_fill_keys(array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN)),true);
             $q=$pdo->prepare('SELECT id,subject_number,year_level,period_label FROM curriculum_subjects WHERE career_id=:career ORDER BY year_level,subject_number');$q->execute(['career'=>$career]);$periodSubjects=$q->fetchAll();
@@ -166,7 +181,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $pdo instanceof PDO) {
             }
             $remove=array_values(array_diff($currentCourseIds,$courseIds));
             if($remove){$marks=implode(',',array_fill(0,count($remove),'?'));$pdo->prepare("UPDATE enrollments SET status='withdrawn' WHERE student_id=? AND status='enrolled' AND course_id IN ($marks)")->execute(array_merge([$studentId],$remove));}
-            foreach(array_diff($courseIds,$currentCourseIds) as $courseId){
+            foreach($newCourseIds as $courseId){
                 $pdo->prepare("INSERT INTO enrollments (student_id,course_id,status) VALUES (:student,:course,'enrolled') ON DUPLICATE KEY UPDATE status='enrolled',enrolled_at=CURRENT_TIMESTAMP")->execute(['student'=>$studentId,'course'=>$courseId]);
                 $enrollment=(int)$pdo->lastInsertId();
                 if(!$enrollment){$q=$pdo->prepare('SELECT id FROM enrollments WHERE student_id=:student AND course_id=:course');$q->execute(['student'=>$studentId,'course'=>$courseId]);$enrollment=(int)$q->fetchColumn();}
@@ -174,7 +189,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $pdo instanceof PDO) {
                 $assessments=$q->fetchAll(PDO::FETCH_COLUMN);
                 foreach($assessments as $assessment)$pdo->prepare('INSERT INTO grades (enrollment_id,assessment_name,score) VALUES (:enrollment,:assessment,NULL) ON DUPLICATE KEY UPDATE id=id')->execute(['enrollment'=>$enrollment,'assessment'=>$assessment]);
             }
-            $pdo->commit();audit_log($pdo,$actorId,'save_enrollments','student',$studentId);flash('success','Tus matrículas fueron actualizadas.');header('Location: index.php?page=enrollments');exit;
+            $pdo->prepare('INSERT INTO student_enrollment_periods (student_id,period_number) VALUES (:student,:period)')->execute(['student'=>$studentId,'period'=>$periodNumber]);
+            $pdo->commit();audit_log($pdo,$actorId,'save_enrollments','student',$studentId);flash('success','Matrícula confirmada. No podrás cambiarla durante este período.');header('Location: index.php?page=enrollments');exit;
         }
         if ($action === 'student_save') {
             require_roles(['system_admin','career_coordinator']);
@@ -306,9 +322,9 @@ if(!$user): ?>
 
 try {
     $careerRows=$pdo->query("SELECT c.id,CONCAT(COALESCE(CONCAT(f.name,' · '),''),c.name) name,c.code,f.name faculty_name FROM careers c LEFT JOIN faculties f ON f.id=c.faculty_id WHERE c.status='active' ORDER BY f.name,c.name")->fetchAll();
-    $periodSetting=$pdo->query('SELECT is_open FROM enrollment_period_settings WHERE id=1')->fetchColumn();
-    if($periodSetting===false) throw new RuntimeException('No se encontró la configuración del período de matrícula.');
-    $enrollmentPeriodOpen=(bool)$periodSetting;
+    $periodSetting=$pdo->query('SELECT is_open,period_number FROM enrollment_period_settings WHERE id=1')->fetch();
+    if(!$periodSetting) throw new RuntimeException('No se encontró la configuración del período de matrícula.');
+    $enrollmentPeriodOpen=(bool)$periodSetting['is_open'];$enrollmentPeriodNumber=(int)$periodSetting['period_number'];
     $careerId=(int)($user['career_id']??0);$studentId=null;
     $academicIndex=null;
     if($role==='student'){$q=$pdo->prepare('SELECT id FROM students WHERE user_id=:id');$q->execute(['id'=>$user['id']]);$studentId=$q->fetchColumn();}
@@ -362,6 +378,9 @@ try {
             if($studentProfile){
                 $enrollmentStudentId=(int)$studentProfile['id'];$studentCareerId=(int)$studentProfile['career_id'];
                 $q=$pdo->prepare("SELECT course_id FROM enrollments WHERE student_id=:student AND status='enrolled'");$q->execute(['student'=>$enrollmentStudentId]);$enrolledCourseIds=array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));
+                if($enrollmentPeriodOpen){
+                    $q=$pdo->prepare('SELECT 1 FROM student_enrollment_periods WHERE student_id=:student AND period_number=:period');$q->execute(['student'=>$enrollmentStudentId,'period'=>$enrollmentPeriodNumber]);$enrollmentLocked=(bool)$q->fetchColumn();
+                }
                 $q=$pdo->prepare('SELECT subject_id FROM student_completed_subjects WHERE student_id=:student');$q->execute(['student'=>$enrollmentStudentId]);$completedSubjectSet=array_fill_keys(array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN)),true);
                 $q=$pdo->prepare('SELECT subject_id FROM student_requirement_verifications WHERE student_id=:student');$q->execute(['student'=>$enrollmentStudentId]);$verifiedRequirementSet=array_fill_keys(array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN)),true);
                 $q=$pdo->prepare("SELECT c.id,c.code,c.name,c.status,c.shift,LEAST(c.capacity,50) capacity,c.curriculum_subject_id,cs.code curriculum_code,cs.name curriculum_name,cs.subject_number,cs.year_level curriculum_year,cs.period_label,cs.minimum_year_level,cs.external_requirement,COUNT(DISTINCT CASE WHEN e.status='enrolled' THEN e.id END) enrolled FROM courses c LEFT JOIN curriculum_subjects cs ON cs.id=c.curriculum_subject_id LEFT JOIN enrollments e ON e.course_id=c.id WHERE c.career_id=:career AND (c.status='active' OR EXISTS (SELECT 1 FROM enrollments own WHERE own.course_id=c.id AND own.student_id=:student AND own.status='enrolled')) GROUP BY c.id,cs.code,cs.name,cs.subject_number,cs.year_level,cs.period_label,cs.minimum_year_level,cs.external_requirement ORDER BY c.code");
@@ -412,10 +431,16 @@ try {
                         if(in_array($courseId,$enrolledCourseIds,true)&&!in_array($subjectId,$pendingBlockIds,true))$keepCourseIds[]=$courseId;
                     }
                     foreach(['diurno','nocturno'] as $shift){
-                        $blockReady=true;$blockReasons=[];$blockRows=[];
+                        $blockReady=true;$blockReasons=[];$blockRows=[];$newBlockCourseCount=0;
                         foreach($periodSubjects as $subject){
                             $subjectId=(int)$subject['id'];$isCompleted=isset($completedSubjectSet[$subjectId]);$options=[];
                             if(!$isCompleted){
+                                $hasCurrentCourse=false;
+                                foreach($availableCourses as $course){
+                                    if((int)($course['curriculum_subject_id']??0)===$subjectId&&in_array((int)$course['id'],$enrolledCourseIds,true)&&$course['shift']!==$shift){
+                                        $blockReady=false;$blockReasons[]='Ya tienes una oferta matriculada de '.$subject['code'].' en otra jornada; no puedes cambiarla.';
+                                    }
+                                }
                                 if((int)($subject['minimum_year_level']??0)>$studentYearLevel){$blockReady=false;$blockReasons[]='Año cursado insuficiente para '.$subject['code'].'.';}
                                 if(!empty($subject['external_requirement'])&&!isset($verifiedRequirementSet[$subjectId])){$blockReady=false;$blockReasons[]='Requisito externo pendiente para '.$subject['code'].'.';}
                                 foreach($curriculumRequirements[$subjectId]??[] as $requirement){
@@ -427,16 +452,17 @@ try {
                                 foreach($availableCourses as $course){
                                     if((int)($course['curriculum_subject_id']??0)!==$subjectId||$course['shift']!==$shift)continue;
                                     $isCurrent=in_array((int)$course['id'],$enrolledCourseIds,true);
+                                    if($isCurrent)$hasCurrentCourse=true;
                                     if(!$isCurrent&&($course['status']!=='active'||(int)$course['enrolled']>=(int)$course['capacity']))continue;
                                     $options[]=$course;
                                 }
+                                if(!$hasCurrentCourse)$newBlockCourseCount++;
                                 if(!$options){$blockReady=false;$blockReasons[]='No hay oferta con cupo en turno '.ucfirst($shift).' para '.$subject['code'].'.';}
                             }
                             $blockRows[]=['id'=>$subjectId,'code'=>$subject['code'],'name'=>$subject['name'],'completed'=>$isCompleted,'offerings'=>$options];
                         }
-                        $courseCount=count($keepCourseIds)+count($pendingBlockIds);
-                        if($courseCount>6){$blockReady=false;$blockReasons[]='Este bloque supera el máximo de seis cursos al conservar tus otras matrículas.';}
-                        $enrollmentBlocks[]=['year_level'=>$currentPeriod['year_level'],'period_label'=>$currentPeriod['period_label'],'part'=>$currentPeriod['part'],'display_label'=>$currentPeriod['display_label'],'shift'=>$shift,'ready'=>$blockReady,'reasons'=>array_values(array_unique($blockReasons)),'subjects'=>$blockRows,'keep_course_ids'=>$keepCourseIds,'course_count'=>count($pendingBlockIds),'total_course_count'=>$courseCount];
+                        if($newBlockCourseCount>6){$blockReady=false;$blockReasons[]='Este bloque supera el máximo de seis cursos nuevos por período.';}
+                        $enrollmentBlocks[]=['year_level'=>$currentPeriod['year_level'],'period_label'=>$currentPeriod['period_label'],'part'=>$currentPeriod['part'],'display_label'=>$currentPeriod['display_label'],'shift'=>$shift,'ready'=>$blockReady,'reasons'=>array_values(array_unique($blockReasons)),'subjects'=>$blockRows,'keep_course_ids'=>$keepCourseIds,'course_count'=>$newBlockCourseCount];
                     }
                 }
             }
@@ -503,7 +529,7 @@ $label=(string)($roleLabels[$role]??$user['role_label']??'');$initials='';foreac
 $nav=['dashboard'=>['Resumen','▦'],'faculties'=>['Facultades','▧'],'courses'=>['Cursos','▤'],'students'=>['Estudiantes','♙'],'enrollments'=>['Matrículas','▣'],'schedule'=>['Mi horario','▦'],'grades'=>['Calificaciones','✓'],'users'=>['Usuarios y roles','⚙']];
 $flashMessage=$_SESSION['flash']??$flashMessage??null;unset($_SESSION['flash']);
 ?>
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($titles[$page]??'EduCore')?> · EduCore</title><link rel="stylesheet" href="style.css?v=actions-20261122"><link rel="stylesheet" href="app.css?v=password-policy-20261203"></head><body><div class="app-shell"><aside class="sidebar" id="sidebar" aria-label="Navegación principal"><a class="brand" href="index.php"><span class="brand-mark">E</span><span class="brand-copy"><strong>EduCore</strong><small>ACADEMIC SUITE</small></span></a><div class="workspace-switcher"><span class="workspace-avatar">UT</span><span class="workspace-copy"><strong>Campus Central</strong><small>Periodo académico · 2026</small></span></div><div class="nav-label">ESPACIO DE TRABAJO</div><nav class="side-nav"><?php foreach($nav as $key=>[$text,$icon]):if(!in_array($key,$allowed,true))continue;?><a class="nav-link <?=$page===$key?'active':''?>" href="index.php?page=<?=e($key)?>"><span aria-hidden="true"><?=e($icon)?></span><span><?=e($text)?></span></a><?php endforeach;?></nav><div class="sidebar-bottom"><div class="help-card"><strong>Acceso protegido</strong><p>Los permisos se validan en el servidor.</p></div><div class="sidebar-user"><span class="avatar avatar-purple"><?=e($initials)?></span><span class="user-meta"><strong><?=e($user['full_name'])?></strong><small><?=e($label)?></small></span><form method="post"><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="logout"><button class="icon-button" type="submit" aria-label="Cerrar sesión">↪</button></form></div></div></aside><main class="main-area"><header class="topbar"><button class="mobile-nav-toggle" type="button" id="mobileNavToggle" aria-controls="sidebar" aria-expanded="false" aria-label="Abrir navegación"><span aria-hidden="true">☰</span></button><div class="breadcrumb-line"><span>EduCore</span><strong><?=e($titles[$page]??'Resumen')?></strong></div><div class="profile-compact"><span class="avatar avatar-purple"><?=e($initials)?></span><span><strong><?=e($user['full_name'])?></strong><small><?=e($label)?></small></span></div></header><div class="content-wrap">
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($titles[$page]??'EduCore')?> · EduCore</title><link rel="stylesheet" href="style.css?v=actions-20261122"><link rel="stylesheet" href="app.css?v=enrollment-lock-20261203"></head><body><div class="app-shell"><aside class="sidebar" id="sidebar" aria-label="Navegación principal"><a class="brand" href="index.php"><span class="brand-mark">E</span><span class="brand-copy"><strong>EduCore</strong><small>ACADEMIC SUITE</small></span></a><div class="workspace-switcher"><span class="workspace-avatar">UT</span><span class="workspace-copy"><strong>Campus Central</strong><small>Periodo académico · 2026</small></span></div><div class="nav-label">ESPACIO DE TRABAJO</div><nav class="side-nav"><?php foreach($nav as $key=>[$text,$icon]):if(!in_array($key,$allowed,true))continue;?><a class="nav-link <?=$page===$key?'active':''?>" href="index.php?page=<?=e($key)?>"><span aria-hidden="true"><?=e($icon)?></span><span><?=e($text)?></span></a><?php endforeach;?></nav><div class="sidebar-bottom"><div class="help-card"><strong>Acceso protegido</strong><p>Los permisos se validan en el servidor.</p></div><div class="sidebar-user"><span class="avatar avatar-purple"><?=e($initials)?></span><span class="user-meta"><strong><?=e($user['full_name'])?></strong><small><?=e($label)?></small></span><form method="post"><input type="hidden" name="csrf_token" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="logout"><button class="icon-button" type="submit" aria-label="Cerrar sesión">↪</button></form></div></div></aside><main class="main-area"><header class="topbar"><button class="mobile-nav-toggle" type="button" id="mobileNavToggle" aria-controls="sidebar" aria-expanded="false" aria-label="Abrir navegación"><span aria-hidden="true">☰</span></button><div class="breadcrumb-line"><span>EduCore</span><strong><?=e($titles[$page]??'Resumen')?></strong></div><div class="profile-compact"><span class="avatar avatar-purple"><?=e($initials)?></span><span><strong><?=e($user['full_name'])?></strong><small><?=e($label)?></small></span></div></header><div class="content-wrap">
 <?php if($flashMessage):?><div class="alert alert-<?=e($flashMessage['type'])?>" role="status"><?=e($flashMessage['message'])?></div><?php endif;?><?php if($databaseError):?><div class="alert alert-error" role="alert">No se pudieron cargar algunos datos. Revisa MySQL y el registro de errores de PHP.</div><?php endif;?>
 <?php if($page==='dashboard'):?><section class="welcome-row"><div><p class="eyebrow">PANEL ACADÉMICO</p><h1>Tu campus, <span>en armonía.</span></h1><p class="page-subtitle">Hola, <?=e(explode(' ',$user['full_name'])[0])?>. Este es tu resumen.</p></div><span class="role-badge"><?=e($label)?><?=!empty($user['career_name'])?' · '.e($user['career_name']):''?></span></section><div class="row g-3 stats-row"><div class="col-12 sm:col-6 lg:col-4"><article class="stat-card"><span class="stat-icon icon-mint">▤</span><p>Cursos activos</p><div class="stat-value"><?= (int)$activeCourses?></div></article></div><div class="col-12 sm:col-6 lg:col-4"><?php if($role==='student'):?><article class="stat-card academic-index-card"><span class="stat-icon icon-lilac">◎</span><p>Índice académico</p><div class="stat-value"><?= $academicIndex===null?'—':e(number_format($academicIndex,2)) ?><span> / 100</span></div><div class="stat-foot"><?= $academicIndex===null?'Aún sin notas registradas':'Promedio ponderado por créditos' ?></div></article><?php else:?><article class="stat-card"><span class="stat-icon icon-lilac">♙</span><p>Estudiantes visibles</p><div class="stat-value"><?= (int)$activeStudents?></div></article><?php endif;?></div><div class="col-12 sm:col-6 lg:col-4"><article class="stat-card"><span class="stat-icon icon-peach">✓</span><p>Notas pendientes</p><div class="stat-value"><?= (int)$pendingGrades?></div></article></div></div><div class="row g-3 dashboard-panels"><div class="col-12 lg:col-8"><article class="panel-card welcome-panel"><p class="eyebrow">ACCESO POR PERFIL</p><h2><?=e($label)?></h2><p><?= $isTeacher?'Consulta tus cursos, horarios y actualiza sus notas.':($role==='student'?'Consulta tu horario semanal y notas organizadas por materia.':($isCoordinator?'Gestiona estudiantes y cursos de '.e($user['career_name']).'.':'Consulta los módulos académicos según tu perfil.'))?></p><a class="text-action" href="index.php?page=schedule">Ver mi horario →</a></article></div><div class="col-12 lg:col-4"><article class="panel-card welcome-panel"><p class="eyebrow">CALIFICACIONES</p><h2>Por materia</h2><p><?= $role==='student'?'Cada curso muestra sus evaluaciones y notas.':'Revisa calificaciones agrupadas por estudiante y después por materia.'?></p><a class="text-action" href="index.php?page=grades">Ver calificaciones →</a></article></div></div>
 <?php elseif($page==='faculties'):?>

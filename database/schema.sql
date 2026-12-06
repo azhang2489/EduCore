@@ -4,7 +4,7 @@ CREATE DATABASE IF NOT EXISTS educore CHARACTER SET utf8mb4 COLLATE utf8mb4_unic
 USE educore;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS audit_logs, user_requests, login_attempts, grades, schedules, enrollments, courses, student_requirement_verifications, student_completed_subjects, curriculum_prerequisites, enrollment_period_settings, students, users, roles, careers, faculties, curriculum_subjects;
+DROP TABLE IF EXISTS audit_logs, user_requests, login_attempts, grades, schedules, student_enrollment_periods, enrollments, courses, student_requirement_verifications, student_completed_subjects, curriculum_prerequisites, enrollment_period_settings, students, users, roles, careers, faculties, curriculum_subjects;
 SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE faculties (
@@ -82,6 +82,7 @@ CREATE TABLE users (
 CREATE TABLE enrollment_period_settings (
   id TINYINT UNSIGNED PRIMARY KEY,
   is_open TINYINT(1) NOT NULL DEFAULT 0,
+  period_number INT UNSIGNED NOT NULL DEFAULT 0,
   updated_by INT UNSIGNED NULL,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT chk_enrollment_period_settings_singleton CHECK (id = 1),
@@ -106,6 +107,14 @@ CREATE TABLE students (
   INDEX idx_students_name (full_name),
   INDEX idx_students_email (email),
   INDEX idx_students_status (status)
+) ENGINE=InnoDB;
+
+CREATE TABLE student_enrollment_periods (
+  student_id INT UNSIGNED NOT NULL,
+  period_number INT UNSIGNED NOT NULL,
+  confirmed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (student_id, period_number),
+  CONSTRAINT fk_student_enrollment_periods_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE student_completed_subjects (

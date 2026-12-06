@@ -308,6 +308,7 @@ img, video, canvas, svg { max-width: 100%; }
 .enrollment-course-details > strong { color: #344b45; font-size: 12px; font-weight: 750; line-height: 1.45; }
 .enrollment-course-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #87958e; font-size: 10px; }
 .enrollment-shift-badge { padding: 3px 7px; border-radius: 999px; background: #eaf5ef; color: #347b62; font-size: 9px; font-weight: 700; }
+.course-checks .enrollment-course-details .enrollment-course-locked-note { color: #347b62; }
 .course-checks .enrollment-course-details small { margin-top: 0; color: #9a6549; font-size: 10px; line-height: 1.4; }
 @media (max-width: 600px) {
   .enrollment-blocks { padding: 14px; }
